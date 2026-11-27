@@ -71,10 +71,15 @@ export async function findConsultantByCode(activityId: string, code?: string | n
 export async function findConsultantByShareCode(
   activityId: string,
   code?: string | null,
+  options?: { includeDisabled?: boolean },
 ) {
   if (!code) return null;
   return prisma.consultant.findFirst({
-    where: { activityId, shareCode: code, enabled: true },
+    where: {
+      activityId,
+      shareCode: code,
+      ...(options?.includeDisabled ? {} : { enabled: true }),
+    },
   });
 }
 

@@ -46,10 +46,15 @@ export async function POST(request: Request) {
     session?.openid ||
     (isProduction ? null : `dev_${Date.now()}`);
 
-  const linkConsultant = await findConsultantByShareCode(
+  // 展示：按分享码找到顾问即可（含已停用，避免打开停用销售链接却显示别人）
+  // 归属：仅启用顾问可接管锁客
+  const linkConsultantAny = await findConsultantByShareCode(
     activity.id,
     parsed.data.shareCode,
+    { includeDisabled: true },
   );
+  const linkConsultant =
+    linkConsultantAny && linkConsultantAny.enabled ? linkConsultantAny : null;
 
   const existing = openid
     ? await prisma.customer.findUnique({
@@ -98,10 +103,10 @@ export async function POST(request: Request) {
     lockedConsultant ??
     (await findDefaultConsultant(activity.id));
 
-  // 展示与归属拆开：打开哪个销售链接就展示谁；归属仍按首触锁客（assignedConsultant）
-  // 优先级：本次 ?c= → 已锁定销售 → 邀请人继承 → 归属/默认顾问
+  // 展示与归属拆开：打开哪个销售链接就展示谁（含停用顾问）；归属仍按首触锁客
+  // 优先级：本次 ?c=（含停用）→ 已锁定销售 → 邀请人继承 → 归属/默认顾问
   const displayConsultant =
-    linkConsultant ??
+    linkConsultantAny ??
     (lockedBySales ? lockedConsultant : null) ??
     (await findConsultantById(activity.id, inheritedConsultantId)) ??
     assignedConsultant;
