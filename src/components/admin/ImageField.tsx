@@ -10,6 +10,8 @@ type Props = {
   hint?: string;
   /** 表格行内紧凑布局：缩略图 + 地址 + 上传同一行 */
   compact?: boolean;
+  /** 隐藏路径输入，仅保留缩略图与上传（奖品管理等） */
+  hideUrlInput?: boolean;
 };
 
 /** 图片字段：可粘贴地址，也可直接上传到 public/uploads；缩略图可点击放大 */
@@ -19,6 +21,7 @@ export default function ImageField({
   onChange,
   hint,
   compact = false,
+  hideUrlInput = false,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +68,7 @@ export default function ImageField({
 
   if (compact) {
     return (
-      <div className="flex min-w-[220px] flex-col gap-1">
+      <div className={`flex flex-col gap-1 ${hideUrlInput ? "min-w-0" : "min-w-[220px]"}`}>
         <div className="flex min-w-0 items-center gap-2">
           {value ? (
             <PreviewableImage
@@ -79,13 +82,24 @@ export default function ImageField({
               无图
             </span>
           )}
-          <input
-            className="admin-inline-input min-w-0 flex-1"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            placeholder={hint || "地址或上传"}
-          />
+          {!hideUrlInput ? (
+            <input
+              className="admin-inline-input min-w-0 flex-1"
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              placeholder={hint || "地址或上传"}
+            />
+          ) : null}
           {uploadControl}
+          {hideUrlInput && value ? (
+            <button
+              type="button"
+              className="shrink-0 rounded-lg bg-[#f3e4d6] px-2 py-2 text-[12px] font-bold text-[#8f281f]"
+              onClick={() => onChange("")}
+            >
+              清除
+            </button>
+          ) : null}
         </div>
         {error ? <em className="error-text">{error}</em> : null}
       </div>
@@ -96,13 +110,24 @@ export default function ImageField({
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="text-[12px] font-bold text-[#5a241a]">{label}</span>
       <div className="flex min-w-0 items-center gap-2">
-        <input
-          className="min-w-0 flex-1 rounded-lg border border-[#e4c69f] bg-[#fffaf3] px-3 py-2 text-[13px]"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={hint || "图片地址，或点击右侧上传"}
-        />
+        {!hideUrlInput ? (
+          <input
+            className="min-w-0 flex-1 rounded-lg border border-[#e4c69f] bg-[#fffaf3] px-3 py-2 text-[13px]"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder={hint || "图片地址，或点击右侧上传"}
+          />
+        ) : null}
         {uploadControl}
+        {hideUrlInput && value ? (
+          <button
+            type="button"
+            className="shrink-0 rounded-lg bg-[#f3e4d6] px-3 py-2 text-[12px] font-bold text-[#8f281f]"
+            onClick={() => onChange("")}
+          >
+            清除
+          </button>
+        ) : null}
       </div>
       {value ? (
         <PreviewableImage

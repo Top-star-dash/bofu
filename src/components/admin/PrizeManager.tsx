@@ -226,9 +226,9 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                 <td>
                   <ImageField
                     compact
+                    hideUrlInput
                     label={row.name || "奖品图"}
                     value={row.imageUrl}
-                    hint="/activity/prize-1.webp 或点上传"
                     onChange={(value) => update(row.key, { imageUrl: value })}
                   />
                 </td>
