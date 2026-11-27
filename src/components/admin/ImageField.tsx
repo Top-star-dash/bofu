@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, useState } from "react";
-import PreviewableImage from "./PreviewableImage";
+import PreviewableImage, { AdminImageLightbox } from "./PreviewableImage";
 
 type Props = {
   label?: string;
@@ -25,6 +25,7 @@ export default function ImageField({
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -67,18 +68,35 @@ export default function ImageField({
   );
 
   if (compact) {
+    const uploadOnly = hideUrlInput;
     return (
-      <div className={`flex flex-col gap-1 ${hideUrlInput ? "min-w-0" : "min-w-[220px]"}`}>
-        <div className="flex min-w-0 items-center gap-2">
+      <div
+        className={`flex flex-col gap-1 ${uploadOnly ? "min-w-0" : "min-w-[220px]"}`}
+      >
+        <div className="image-field-compact flex min-w-0 items-center gap-2">
+          {/* 宽屏：缩略图；窄屏（奖品等仅上传模式）：改为「预览」按钮，避免被挤成细缝 */}
           {value ? (
-            <PreviewableImage
-              src={value}
-              alt={label}
-              title={label}
-              className="h-12 w-12 shrink-0 rounded object-cover"
-            />
+            <>
+              <span className={uploadOnly ? "image-field-thumb" : undefined}>
+                <PreviewableImage
+                  src={value}
+                  alt={label}
+                  title={label}
+                  className="h-12 w-12 shrink-0 rounded object-cover"
+                />
+              </span>
+              {uploadOnly ? (
+                <button
+                  type="button"
+                  className="image-field-preview-btn shrink-0 rounded-lg bg-[#fff3e4] px-3 py-2 text-[12px] font-bold text-[#8f281f]"
+                  onClick={() => setPreviewOpen(true)}
+                >
+                  预览
+                </button>
+              ) : null}
+            </>
           ) : (
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-[#fff3e4] text-[11px] text-[#9b7d64]">
+            <span className="image-field-empty flex h-12 w-12 shrink-0 items-center justify-center rounded bg-[#fff3e4] text-[11px] text-[#9b7d64]">
               无图
             </span>
           )}
@@ -102,6 +120,13 @@ export default function ImageField({
           ) : null}
         </div>
         {error ? <em className="error-text">{error}</em> : null}
+        {previewOpen && value ? (
+          <AdminImageLightbox
+            src={value}
+            title={label}
+            onClose={() => setPreviewOpen(false)}
+          />
+        ) : null}
       </div>
     );
   }
