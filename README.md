@@ -39,6 +39,8 @@ FLUSH PRIVILEGES;
 
 ## 微信授权
 
+> 授权、JS-SDK 分享、朋友圈卡片/裸链、公众号后台与排障：**见 [`微信开发.md`](./微信开发.md)**。
+
 ```
 用户打开 H5
   → 服务端检测无 bofu_customer_session 且 APP_ENV=PRODUCTION 且 UA 含 MicroMessenger

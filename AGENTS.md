@@ -4,7 +4,8 @@
 
 - 布局/弹窗/Toast → `页面布局.md`
 - 业务与验收 → `项目方案.md` / `功能清单.md`
-- 启动与微信 → `README.md`
+- 启动与环境 → `README.md`
+- 微信授权 / JS-SDK / 朋友圈分享 → `微信开发.md`
 - 改完同步文案并提交 → `.cursor/rules/update-docs-and-commit.mdc`
 
 <!-- BEGIN:nextjs-agent-rules -->
