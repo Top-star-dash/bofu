@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
-import { getCurrentActivity } from "@/lib/activity";
+import { z } from "zod";
+import {
+  findConsultantByShareCodeAny,
+  getCurrentActivity,
+} from "@/lib/activity";
 import { activityStatusMessage } from "@/lib/activity-status";
 import { getCustomerSession } from "@/lib/customer-session";
 import { drawPrize } from "@/lib/draw";
 import { prisma } from "@/lib/db";
 import { normalizeMediaUrl } from "@/lib/urls";
 
-export async function POST() {
+const bodySchema = z.object({
+  shareCode: z.string().trim().max(64).optional(),
+});
+
+export async function POST(request: Request) {
   const session = await getCustomerSession();
   if (!session) {
     return NextResponse.json(
@@ -25,6 +33,21 @@ export async function POST() {
       { message: activityStatusMessage(activity.runtimeStatus) },
       { status: 400 },
     );
+  }
+
+  const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
+  const shareCode = parsed.success ? parsed.data.shareCode : undefined;
+  if (shareCode) {
+    const linked = await findConsultantByShareCodeAny(activity.id, shareCode);
+    if (linked && !linked.enabled) {
+      return NextResponse.json(
+        {
+          message: "当前销售链接已停用，请访问新销售抽奖活动",
+          code: "SHARE_LINK_DISABLED",
+        },
+        { status: 403 },
+      );
+    }
   }
 
   const customer = await prisma.customer.findUnique({

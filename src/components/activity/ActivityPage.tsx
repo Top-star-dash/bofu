@@ -97,6 +97,8 @@ export default function ActivityPage({
         : null,
   );
   const [drawing, setDrawing] = useState(false);
+  /** 当前 URL ?c= 对应顾问已停用：禁止本页抽奖 */
+  const [shareLinkDisabled, setShareLinkDisabled] = useState(false);
   const [giftAnimating, setGiftAnimating] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [redeemTarget, setRedeemTarget] = useState<string | null>(null);
@@ -187,8 +189,10 @@ export default function ActivityPage({
         if (response.ok) {
           setActivity(data.activity);
           setCustomer(data.customer);
-          // 销售链接对应顾问已停用：弹窗提示，本趟不再抢海报
-          if (data.shareLinkDisabled) {
+          const linkDisabled = Boolean(data.shareLinkDisabled);
+          setShareLinkDisabled(linkDisabled);
+          // 销售链接对应顾问已停用：弹窗提示，本趟不再抢海报，且禁止抽奖
+          if (linkDisabled) {
             setModal("shareDisabled");
           } else if (
             shouldShowPoster(
@@ -339,6 +343,10 @@ export default function ActivityPage({
 
   async function draw() {
     if (!activity || drawing) return;
+    if (shareLinkDisabled) {
+      setModal("shareDisabled");
+      return;
+    }
     if (activity.status !== "RUNNING") {
       showToast(activityStatusMessage(activity.status));
       return;
@@ -375,7 +383,11 @@ export default function ActivityPage({
     let ok = false;
 
     try {
-      const response = await fetch("/api/draw", { method: "POST" });
+      const response = await fetch("/api/draw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shareCode }),
+      });
       data = await response.json();
       ok = response.ok;
     } catch {
@@ -387,6 +399,7 @@ export default function ActivityPage({
       if (data?.code === "NEED_AUTH") setModal("auth");
       else if (data?.code === "NEED_LEAD") setModal("lead");
       else if (data?.code === "NO_CHANCE") setModal("help");
+      else if (data?.code === "SHARE_LINK_DISABLED") setModal("shareDisabled");
       else showToast(data?.message || "抽奖失败");
       return;
     }
@@ -762,7 +775,11 @@ export default function ActivityPage({
             onClick={draw}
             aria-label="点击转盘抽奖"
             aria-busy={drawing}
-            disabled={drawing || activity.status !== "RUNNING"}
+            disabled={
+              drawing ||
+              shareLinkDisabled ||
+              activity.status !== "RUNNING"
+            }
           >
             <span className="wheel-stage">
               <span className="wheel-pointer" aria-hidden="true" />
@@ -778,14 +795,22 @@ export default function ActivityPage({
           </button>
           {/* 抽奖信息 */}
           <div className="draw-info">
-            {/* 活动进行中：显示剩余抽奖次数 */}
-            {activity.status === "RUNNING" ? (
+            {shareLinkDisabled ? (
+              <strong>当前销售链接已停用，无法抽奖</strong>
+            ) : activity.status === "RUNNING" ? (
               <strong>当前剩余抽奖次数：{customer?.drawChance ?? 0} 次</strong>
             ) : (
               <strong>{activityStatusMessage(activity.status)}</strong>
             )}
-            <button type="button" onClick={() => setModal("help")}>
-              邀请好友助力，再得抽奖机会
+            <button
+              type="button"
+              onClick={() =>
+                setModal(shareLinkDisabled ? "shareDisabled" : "help")
+              }
+            >
+              {shareLinkDisabled
+                ? "查看链接提示"
+                : "邀请好友助力，再得抽奖机会"}
             </button>
           </div>
         </div>
