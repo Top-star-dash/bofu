@@ -71,15 +71,21 @@ export async function findConsultantByCode(activityId: string, code?: string | n
 export async function findConsultantByShareCode(
   activityId: string,
   code?: string | null,
-  options?: { includeDisabled?: boolean },
 ) {
   if (!code) return null;
   return prisma.consultant.findFirst({
-    where: {
-      activityId,
-      shareCode: code,
-      ...(options?.includeDisabled ? {} : { enabled: true }),
-    },
+    where: { activityId, shareCode: code, enabled: true },
+  });
+}
+
+/** 按分享码查找（含已停用），用于识别「链接对应顾问已停用」 */
+export async function findConsultantByShareCodeAny(
+  activityId: string,
+  code?: string | null,
+) {
+  if (!code) return null;
+  return prisma.consultant.findFirst({
+    where: { activityId, shareCode: code },
   });
 }
 

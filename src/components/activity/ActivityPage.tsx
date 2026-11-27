@@ -187,13 +187,16 @@ export default function ActivityPage({
         if (response.ok) {
           setActivity(data.activity);
           setCustomer(data.customer);
-          // 与活动数据同批决定海报；避免在 effect 内同步 setState 引发级联渲染
-          if (
+          // 销售链接对应顾问已停用：弹窗提示，本趟不再抢海报
+          if (data.shareLinkDisabled) {
+            setModal("shareDisabled");
+          } else if (
             shouldShowPoster(
               data.activity.id,
               data.activity.posterSuppressHours ?? 1,
             )
           ) {
+            // 与活动数据同批决定海报；避免在 effect 内同步 setState 引发级联渲染
             setPosterSeconds(5);
             setPoster(true);
           }
@@ -1119,6 +1122,21 @@ export default function ActivityPage({
               ×
             </button>
             <div className="modal-scroll">
+
+            {modal === "shareDisabled" && (
+              <>
+                <span>链接提示</span>
+                <h2 id="modal-title">销售链接不可用</h2>
+                <p>当前销售链接已停用，请访问新销售抽奖活动</p>
+                <button
+                  className="submit-button"
+                  type="button"
+                  onClick={() => setModal(null)}
+                >
+                  我知道了
+                </button>
+              </>
+            )}
 
             {modal === "auth" && (
               <>

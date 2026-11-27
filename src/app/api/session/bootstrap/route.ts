@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   findConsultantById,
   findConsultantByShareCode,
+  findConsultantByShareCodeAny,
   findDefaultConsultant,
   getCurrentActivity,
   serializeActivityForClient,
@@ -46,15 +47,18 @@ export async function POST(request: Request) {
     session?.openid ||
     (isProduction ? null : `dev_${Date.now()}`);
 
-  // 展示：按分享码找到顾问即可（含已停用，避免打开停用销售链接却显示别人）
-  // 归属：仅启用顾问可接管锁客
-  const linkConsultantAny = await findConsultantByShareCode(
+  const shareCode = parsed.data.shareCode;
+  const linkConsultant = await findConsultantByShareCode(
     activity.id,
-    parsed.data.shareCode,
-    { includeDisabled: true },
+    shareCode,
   );
-  const linkConsultant =
-    linkConsultantAny && linkConsultantAny.enabled ? linkConsultantAny : null;
+  // 有 ?c= 但匹配不到启用顾问：再查含停用的记录，用于前端提示「链接已停用」
+  const shareLinkDisabled = Boolean(
+    shareCode &&
+      !linkConsultant &&
+      (await findConsultantByShareCodeAny(activity.id, shareCode))?.enabled ===
+        false,
+  );
 
   const existing = openid
     ? await prisma.customer.findUnique({
@@ -103,13 +107,17 @@ export async function POST(request: Request) {
     lockedConsultant ??
     (await findDefaultConsultant(activity.id));
 
-  // 展示与归属拆开：打开哪个销售链接就展示谁（含停用顾问）；归属仍按首触锁客
-  // 优先级：本次 ?c=（含停用）→ 已锁定销售 → 邀请人继承 → 归属/默认顾问
-  const displayConsultant =
-    linkConsultantAny ??
-    (lockedBySales ? lockedConsultant : null) ??
-    (await findConsultantById(activity.id, inheritedConsultantId)) ??
-    assignedConsultant;
+  // 展示与归属拆开：打开哪个销售链接就展示谁；归属仍按首触锁客（assignedConsultant）
+  // 优先级：本次 ?c= → 已锁定销售 → 邀请人继承 → 归属/默认顾问
+  // 销售链接已停用时：不回落展示默认顾问，避免误以为「打开 A 却看到 B」；已锁非默认销售仍可展示
+  const displayConsultant = shareLinkDisabled
+    ? lockedBySales
+      ? lockedConsultant
+      : null
+    : linkConsultant ??
+      (lockedBySales ? lockedConsultant : null) ??
+      (await findConsultantById(activity.id, inheritedConsultantId)) ??
+      assignedConsultant;
 
   let customer = null;
   let exposureCounted = false;
@@ -163,6 +171,7 @@ export async function POST(request: Request) {
       },
       displayConsultant,
     ),
+    shareLinkDisabled,
     customer: customer
       ? {
           id: customer.id,

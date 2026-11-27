@@ -94,6 +94,7 @@ export type ModalKind =
   | "help"
   | "consultant"
   | "maps"
+  | "shareDisabled"
   | null;
 
 export type PrizeRecordClient = {
