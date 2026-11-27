@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImageField from "./ImageField";
 
@@ -45,9 +45,13 @@ type Props = {
 export default function PrizeManager({ initial, activityStatus }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState<PrizeRow[]>(initial);
-  const [busy, setBusy] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    setRows(initial);
+  }, [initial]);
 
   const stockLocked = activityStatus === "RUNNING";
   const initialStockByKey = useMemo(() => {
@@ -61,6 +65,7 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
   const total = rows
     .filter((row) => row.enabled)
     .reduce((sum, row) => sum + Number(row.probability || 0), 0);
+  const totalOk = Math.abs(total - 100) <= 0.01;
 
   function update(key: string, patch: Partial<PrizeRow>) {
     setRows((prev) =>
@@ -96,38 +101,46 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
       return;
     }
     setRows((prev) => prev.filter((item) => item.key !== row.key));
+    setMessage(`已删除：${row.name || row.level || "奖品"}`);
     router.refresh();
   }
 
-  async function save() {
-    setBusy(true);
+  async function save(row: PrizeRow) {
     setError("");
     setMessage("");
 
+    if (!row.level.trim() || !row.name.trim()) {
+      setError("请填写奖项与名称后再保存");
+      return;
+    }
+    if (!totalOk) {
+      setError(
+        `启用奖品概率合计为 ${total.toFixed(2)}%，需等于 100% 后再保存（可先改各行概率）`,
+      );
+      return;
+    }
+
     if (stockLocked) {
-      const touchedStock = rows.some((row) => {
-        const baseline = initialStockByKey.get(row.key);
-        if (!baseline) return true; // 新增行
-        return (
-          Number(row.stock) !== baseline.stock ||
-          Number(row.remainStock) !== baseline.remainStock
-        );
-      });
+      const baseline = initialStockByKey.get(row.key);
+      const touchedStock =
+        !baseline ||
+        Number(row.stock) !== baseline.stock ||
+        Number(row.remainStock) !== baseline.remainStock;
       if (touchedStock) {
         setError(
           "活动进行中不可修改库存/剩余库存，请先到「活动配置」将状态改为「维护中」后再改",
         );
-        setBusy(false);
         return;
       }
     }
 
+    setSavingKey(row.key);
     try {
       const response = await fetch("/api/admin/prizes", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prizes: rows.map((row) => ({
+          prize: {
             id: row.id,
             level: row.level,
             name: row.name,
@@ -139,6 +152,11 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
             sortOrder: Number(row.sortOrder) || 0,
             enabled: row.enabled,
             isFallback: row.isFallback,
+          },
+          snapshot: rows.map((item) => ({
+            id: item.id,
+            probability: Number(item.probability) || 0,
+            enabled: item.enabled,
           })),
         }),
       });
@@ -147,16 +165,23 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
         setError(data.message || "保存失败");
         return;
       }
+      if (!row.id && typeof data.id === "string") {
+        setRows((prev) =>
+          prev.map((item) =>
+            item.key === row.key ? { ...item, id: data.id } : item,
+          ),
+        );
+      }
       setMessage(
         stockLocked
-          ? "奖品已保存（活动进行中，库存未改动）"
-          : "奖品已保存",
+          ? `已保存：${row.name}（活动进行中，库存未改动）`
+          : `已保存：${row.name}`,
       );
       router.refresh();
     } catch {
       setError("网络异常，请稍后重试");
     } finally {
-      setBusy(false);
+      setSavingKey(null);
     }
   }
 
@@ -168,14 +193,14 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
           <Link href="/admin/settings" className="font-bold underline">
             活动配置
           </Link>{" "}
-          将状态改为「维护中」（暂停抽奖），改完再改回「进行中」。名称、图片、概率等仍可保存。
+          将状态改为「维护中」（暂停抽奖），改完再改回「进行中」。名称、图片、概率等仍可逐条保存。
         </p>
       ) : null}
 
       <div className="admin-toolbar" style={{ marginBottom: 8 }}>
         <strong>
           概率合计：{total.toFixed(2)}%
-          {Math.abs(total - 100) > 0.01 ? "（需等于 100% 才能保存）" : ""}
+          {!totalOk ? "（需等于 100% 才能保存）" : ""}
         </strong>
         <button
           type="button"
@@ -184,9 +209,6 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
           disabled={stockLocked}
         >
           新增奖品
-        </button>
-        <button type="button" className="admin-btn" onClick={save} disabled={busy}>
-          {busy ? "保存中…" : "保存全部"}
         </button>
       </div>
 
@@ -213,14 +235,18 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                   <input
                     className="admin-inline-input"
                     value={row.level}
-                    onChange={(event) => update(row.key, { level: event.target.value })}
+                    onChange={(event) =>
+                      update(row.key, { level: event.target.value })
+                    }
                   />
                 </td>
                 <td>
                   <input
                     className="admin-inline-input"
                     value={row.name}
-                    onChange={(event) => update(row.key, { name: event.target.value })}
+                    onChange={(event) =>
+                      update(row.key, { name: event.target.value })
+                    }
                   />
                 </td>
                 <td>
@@ -254,7 +280,9 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                     disabled={stockLocked}
                     title={stockLocked ? "活动进行中不可改剩余库存" : undefined}
                     onChange={(event) =>
-                      update(row.key, { remainStock: Number(event.target.value) || 0 })
+                      update(row.key, {
+                        remainStock: Number(event.target.value) || 0,
+                      })
                     }
                   />
                 </td>
@@ -267,7 +295,9 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                     step="0.01"
                     value={row.probability}
                     onChange={(event) =>
-                      update(row.key, { probability: Number(event.target.value) || 0 })
+                      update(row.key, {
+                        probability: Number(event.target.value) || 0,
+                      })
                     }
                   />
                 </td>
@@ -278,7 +308,9 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                     min={0}
                     value={row.sortOrder}
                     onChange={(event) =>
-                      update(row.key, { sortOrder: Number(event.target.value) || 0 })
+                      update(row.key, {
+                        sortOrder: Number(event.target.value) || 0,
+                      })
                     }
                   />
                 </td>
@@ -301,14 +333,27 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                   />
                 </td>
                 <td>
-                  <button
-                    type="button"
-                    className="admin-btn secondary"
-                    onClick={() => remove(row)}
-                    disabled={stockLocked && Boolean(row.id)}
-                  >
-                    删除
-                  </button>
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      className="admin-btn"
+                      onClick={() => save(row)}
+                      disabled={savingKey === row.key}
+                    >
+                      {savingKey === row.key ? "保存中…" : "保存"}
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn secondary"
+                      onClick={() => remove(row)}
+                      disabled={
+                        (stockLocked && Boolean(row.id)) ||
+                        savingKey === row.key
+                      }
+                    >
+                      删除
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -324,8 +369,8 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
       {error && <p className="error-text">{error}</p>}
       {message && <p className="ok-text">{message}</p>}
       <p className="redeem-hint">
-        「兜底」奖品用于未中奖兜底，不扣减库存；奖品一旦产生中奖记录不能删除，请改为停用。
-        修改库存前请先将活动设为「维护中」，避免抽奖并发覆盖剩余库存。
+        每行点「保存」写入该奖品；同时会按当前表格同步各行概率与启用（合计须为
+        100%）。「兜底」奖品不扣库存；已有中奖记录的奖品请停用而非删除。改库存前先设为「维护中」。
       </p>
     </div>
   );

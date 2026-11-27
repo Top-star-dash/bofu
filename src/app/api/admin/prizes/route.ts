@@ -26,12 +26,21 @@ const prizeInput = z.object({
   isFallback: z.boolean().default(false),
 });
 
-const saveSchema = z.object({
-  prizes: z.array(prizeInput).min(1).max(50),
+/** 表格当前概率快照：单条保存时用来校验合计，并同步其它行的概率/启用 */
+const snapshotItem = z.object({
+  id: z.string().optional(),
+  probability: z.number().min(0).max(100),
+  enabled: z.boolean(),
 });
 
-/** 概率合计必须为 100%，否则保存失败（E.2.4 验收） */
-function probabilityTotal(prizes: Array<{ probability: number; enabled: boolean }>) {
+const saveSchema = z.object({
+  prize: prizeInput,
+  snapshot: z.array(snapshotItem).min(1).max(50),
+});
+
+function probabilityTotal(
+  prizes: Array<{ probability: number; enabled: boolean }>,
+) {
   return prizes
     .filter((prize) => prize.enabled)
     .reduce((sum, prize) => sum + Number(prize.probability), 0);
@@ -57,10 +66,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: "活动未配置" }, { status: 404 });
   }
 
-  const total = probabilityTotal(parsed.data.prizes);
+  const { prize, snapshot } = parsed.data;
+  const total = probabilityTotal(snapshot);
   if (Math.abs(total - 100) > 0.01) {
     return NextResponse.json(
-      { message: `启用奖品的概率合计为 ${total.toFixed(2)}%，需要等于 100%` },
+      {
+        message: `启用奖品的概率合计为 ${total.toFixed(2)}%，需要等于 100% 后再保存`,
+      },
       { status: 400 },
     );
   }
@@ -68,40 +80,62 @@ export async function PATCH(request: Request) {
   const stockLocked = activity.runtimeStatus === "RUNNING";
 
   try {
-    await prisma.$transaction(async (tx) => {
-      for (const prize of parsed.data.prizes) {
-        const { id, stock, remainStock, ...rest } = prize;
-        if (id) {
-          if (stockLocked) {
-            const current = await tx.prize.findUnique({
-              where: { id },
-              select: { stock: true, remainStock: true, activityId: true },
-            });
-            if (!current || current.activityId !== activity.id) {
-              throw new Error("奖品不存在或不属于当前活动");
-            }
-            if (current.stock !== stock || current.remainStock !== remainStock) {
-              throw new Error(STOCK_LOCKED_MESSAGE);
-            }
-            // 进行中绝不写回库存字段，避免并发抽奖后被表单旧值覆盖
-            await tx.prize.update({ where: { id }, data: rest });
-          } else {
-            await tx.prize.update({
-              where: { id },
-              data: { ...rest, stock, remainStock },
-            });
+    const savedId = await prisma.$transaction(async (tx) => {
+      const { id, stock, remainStock, ...rest } = prize;
+      let prizeId = id;
+
+      if (id) {
+        if (stockLocked) {
+          const current = await tx.prize.findUnique({
+            where: { id },
+            select: { stock: true, remainStock: true, activityId: true },
+          });
+          if (!current || current.activityId !== activity.id) {
+            throw new Error("奖品不存在或不属于当前活动");
           }
-        } else if (stockLocked) {
-          throw new Error(
-            "活动进行中不可新增奖品（含库存），请先到「活动配置」将状态改为「维护中」后再操作",
-          );
+          if (current.stock !== stock || current.remainStock !== remainStock) {
+            throw new Error(STOCK_LOCKED_MESSAGE);
+          }
+          await tx.prize.update({ where: { id }, data: rest });
         } else {
-          await tx.prize.create({
-            data: { ...rest, stock, remainStock, activityId: activity.id },
+          await tx.prize.update({
+            where: { id },
+            data: { ...rest, stock, remainStock },
           });
         }
+      } else if (stockLocked) {
+        throw new Error(
+          "活动进行中不可新增奖品（含库存），请先到「活动配置」将状态改为「维护中」后再操作",
+        );
+      } else {
+        const created = await tx.prize.create({
+          data: { ...rest, stock, remainStock, activityId: activity.id },
+        });
+        prizeId = created.id;
       }
+
+      // 同步其它已存在行的概率/启用，保证单条保存后合计仍与表格一致
+      for (const peer of snapshot) {
+        if (!peer.id || peer.id === prizeId) continue;
+        await tx.prize.update({
+          where: { id: peer.id },
+          data: {
+            probability: peer.probability,
+            enabled: peer.enabled,
+          },
+        });
+      }
+
+      return prizeId!;
     });
+
+    await writeOperationLog(
+      guard.session.sub,
+      "prize.save",
+      `${prize.name}，概率合计 ${total}%${stockLocked ? "（进行中未改库存）" : ""}`,
+    );
+
+    return NextResponse.json({ ok: true, id: savedId, stockLocked });
   } catch (error) {
     const raw = error instanceof Error ? error.message : "保存失败";
     const locked = raw.includes("活动进行中");
@@ -110,14 +144,6 @@ export async function PATCH(request: Request) {
       { status: locked ? 409 : 400 },
     );
   }
-
-  await writeOperationLog(
-    guard.session.sub,
-    "prize.save",
-    `${parsed.data.prizes.length} 项，概率合计 ${total}%${stockLocked ? "（进行中未改库存）" : ""}`,
-  );
-
-  return NextResponse.json({ ok: true, stockLocked });
 }
 
 export async function DELETE(request: Request) {
