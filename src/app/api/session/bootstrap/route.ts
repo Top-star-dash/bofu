@@ -98,8 +98,13 @@ export async function POST(request: Request) {
     lockedConsultant ??
     (await findDefaultConsultant(activity.id));
 
-  // 展示用顾问：已锁定到销售时始终展示该销售（不改绑），否则展示本次链接/继承的顾问
-  const displayConsultant = lockedBySales ? lockedConsultant : assignedConsultant;
+  // 展示与归属拆开：打开哪个销售链接就展示谁；归属仍按首触锁客（assignedConsultant）
+  // 优先级：本次 ?c= → 已锁定销售 → 邀请人继承 → 归属/默认顾问
+  const displayConsultant =
+    linkConsultant ??
+    (lockedBySales ? lockedConsultant : null) ??
+    (await findConsultantById(activity.id, inheritedConsultantId)) ??
+    assignedConsultant;
 
   let customer = null;
   let exposureCounted = false;
