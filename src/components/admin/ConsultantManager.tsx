@@ -4,6 +4,7 @@ import { FormEvent, Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImageField from "./ImageField";
 import PreviewableImage from "./PreviewableImage";
+import ConsultantPoster from "./ConsultantPoster";
 
 export type ConsultantRow = {
   id: string;
@@ -25,9 +26,11 @@ export type ConsultantRow = {
 export default function ConsultantManager({
   initial,
   origin,
+  posterUrl,
 }: {
   initial: ConsultantRow[];
   origin: string;
+  posterUrl: string;
 }) {
   const router = useRouter();
   const [rows, setRows] = useState<ConsultantRow[]>(initial);
@@ -38,6 +41,7 @@ export default function ConsultantManager({
   const [importing, setImporting] = useState(false);
   const [importIssues, setImportIssues] = useState<string[]>([]);
   const [qrRow, setQrRow] = useState<ConsultantRow | null>(null);
+  const [posterRow, setPosterRow] = useState<ConsultantRow | null>(null);
 
   function update(id: string, patch: Partial<ConsultantRow>) {
     setRows((prev) =>
@@ -209,6 +213,16 @@ export default function ConsultantManager({
     return `${origin}/?c=${code}`;
   }
 
+  /** 海报副行：团队优先；职位与姓名语义重复时不再展示 */
+  function posterSubtitle(row: ConsultantRow) {
+    const name = row.name.trim();
+    const team = row.teamName.trim();
+    const title = row.title.trim();
+    if (team) return team;
+    if (title && !name.includes(title)) return title;
+    return "";
+  }
+
   function qrSrc(code: string, download = false) {
     const query = `code=${encodeURIComponent(code)}&format=png${download ? "&download=1" : ""}`;
     return `/api/admin/consultants/qrcode?${query}`;
@@ -336,7 +350,7 @@ export default function ConsultantManager({
                       />
                     </td>
                     <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <button
                           type="button"
                           className="admin-btn secondary"
@@ -352,6 +366,14 @@ export default function ConsultantManager({
                           onClick={() => setQrRow(row)}
                         >
                           链接二维码
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn secondary"
+                          style={{ whiteSpace: "nowrap", padding: "6px 10px", fontSize: 12 }}
+                          onClick={() => setPosterRow(row)}
+                        >
+                          海报推广
                         </button>
                       </div>
                     </td>
@@ -616,6 +638,18 @@ export default function ConsultantManager({
             </div>
           </div>
         </div>
+      )}
+
+      {posterRow && (
+        <ConsultantPoster
+          name={posterRow.name}
+          subtitle={posterSubtitle(posterRow)}
+          shareCode={posterRow.shareCode}
+          posterUrl={posterUrl}
+          qrSrc={qrSrc(posterRow.shareCode)}
+          link={promoLink(posterRow.shareCode)}
+          onClose={() => setPosterRow(null)}
+        />
       )}
     </div>
   );

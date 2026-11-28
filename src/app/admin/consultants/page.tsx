@@ -8,6 +8,7 @@ import { canUse } from "@/lib/admin-guard";
 import { getCurrentActivity } from "@/lib/activity";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { normalizeMediaUrl } from "@/lib/urls";
 
 export default async function AdminConsultantsPage() {
   const session = await getAdminSession();
@@ -35,6 +36,9 @@ export default async function AdminConsultantsPage() {
       <h2 style={{ marginTop: 0 }}>顾问管理</h2>
       <ConsultantManager
         origin={origin}
+        posterUrl={
+          (activity && (normalizeMediaUrl(activity.posterUrl) ?? activity.posterUrl)) || ""
+        }
         initial={consultants.map((item) => ({
           id: item.id,
           name: item.name,
