@@ -148,7 +148,18 @@ export function serializeActivityForClient(
     totalDrawLimit: activity.totalDrawLimit,
     exposureCount: activity.exposureCount,
     participateCount: activity.participateCount,
-    notices: activity.notices.map((item) => item.content),
+    notices: activity.notices
+      .filter((item) =>
+        item.source === "IMAGE"
+          ? Boolean(item.imageUrl?.trim())
+          : Boolean(item.content.trim()),
+      )
+      .map((item) => ({
+        id: item.id,
+        source: item.source,
+        content: item.content,
+        imageUrl: normalizeMediaUrl(item.imageUrl) ?? item.imageUrl,
+      })),
     prizes: displayPrizes.map((prize) => ({
       id: prize.id,
       level: prize.level,

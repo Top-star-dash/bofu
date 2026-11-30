@@ -1,6 +1,6 @@
 export const PERMISSION_MODULES = [
   { code: "activity", name: "活动配置" },
-  { code: "assets", name: "客户管理" },
+  { code: "assets", name: "素材管理" },
   { code: "prizes", name: "奖品管理" },
   { code: "rules", name: "规则管理" },
   { code: "consultants", name: "顾问管理" },

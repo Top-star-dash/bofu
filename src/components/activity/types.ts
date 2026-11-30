@@ -33,7 +33,12 @@ export type ActivityClient = {
   totalDrawLimit: number;
   exposureCount: number;
   participateCount: number;
-  notices: string[];
+  notices: Array<{
+    id: string;
+    source: "TEXT" | "IMAGE";
+    content: string;
+    imageUrl: string | null;
+  }>;
   prizes: Array<{
     id: string;
     level: string;

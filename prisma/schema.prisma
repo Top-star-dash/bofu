@@ -34,6 +34,11 @@ enum LeadTier {
   C
 }
 
+enum NoticeSource {
+  TEXT
+  IMAGE
+}
+
 model AdminUser {
   id            String          @id @default(cuid())
   username      String          @unique
@@ -144,12 +149,15 @@ model Activity {
 }
 
 model ActivityNotice {
-  id         String   @id @default(cuid())
+  id         String       @id @default(cuid())
   activityId String
-  content    String
-  sortOrder  Int      @default(0)
-  enabled    Boolean  @default(true)
-  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  /** TEXT=自定义文字；IMAGE=自定义图片（如头图标题 PNG） */
+  source     NoticeSource @default(TEXT)
+  content    String       @default("")
+  imageUrl   String?
+  sortOrder  Int          @default(0)
+  enabled    Boolean      @default(true)
+  activity   Activity     @relation(fields: [activityId], references: [id], onDelete: Cascade)
 }
 
 model ActivityAsset {

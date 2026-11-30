@@ -284,6 +284,16 @@ button {
   animation: notice-in 0.32s ease-out;
 }
 
+/* 自定义公告图片（头图标题类 PNG）：居中自适应，黑底与 KV 融合 */
+.notice-image {
+  display: block;
+  width: min(100%, 560px);
+  max-height: 120px;
+  margin: 0 auto;
+  object-fit: contain;
+  animation: notice-in 0.32s ease-out;
+}
+
 .notice-dots {
   display: flex;
   align-items: center;

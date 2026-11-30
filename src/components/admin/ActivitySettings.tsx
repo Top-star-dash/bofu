@@ -45,7 +45,9 @@ export type ActivityFormData = {
 
 export type ActivityNotice = {
   id: string;
+  source: "TEXT" | "IMAGE";
   content: string;
+  imageUrl: string | null;
   sortOrder: number;
   enabled: boolean;
 };

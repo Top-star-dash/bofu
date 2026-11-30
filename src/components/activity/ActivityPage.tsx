@@ -679,14 +679,16 @@ export default function ActivityPage({
     safeMediaUrl(activity.shareCoverUrl) ||
     safeMediaUrl(activity.posterUrl) ||
     "/activity/kv-popup.webp";
-  // 公告放大成主标题后，副标题若与公告文案重复就隐藏，避免同一句话出现两次
+  // 公告放大成主标题后，副标题若与文字公告文案重复就隐藏，避免同一句话出现两次
   const subtitleText = activity.subtitle
     ? activity.subtitle.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()
     : "";
   const showSubtitle =
     Boolean(subtitleText) &&
     !activity.notices.some(
-      (item) => item.replace(/\s+/g, " ").trim() === subtitleText,
+      (item) =>
+        item.source === "TEXT" &&
+        item.content.replace(/\s+/g, " ").trim() === subtitleText,
     );
 
   return (
@@ -731,16 +733,32 @@ export default function ActivityPage({
       {/* 内容滚动区域 */}
       <div className="page-scroll">
       <section className="main-content" aria-labelledby="activity-title">
-        {/* 活动公告：主视觉大字轮播，文案用回车分成两行 */}
+        {/* 活动公告：主视觉大字/图片轮播 */}
         {activity.notices.length > 0 && (
           <div className="notice" aria-live="polite">
-            <p className="notice-text" key={notice}>
-              {activity.notices[notice]}
-            </p>
+            {(() => {
+              const current = activity.notices[notice];
+              if (!current) return null;
+              if (current.source === "IMAGE" && current.imageUrl) {
+                return (
+                  <img
+                    key={current.id}
+                    className="notice-image"
+                    src={safeMediaUrl(current.imageUrl) || current.imageUrl}
+                    alt={current.content || "活动公告"}
+                  />
+                );
+              }
+              return (
+                <p className="notice-text" key={current.id}>
+                  {current.content}
+                </p>
+              );
+            })()}
             <div className="notice-dots">
               {activity.notices.map((item, index) => (
                 <button
-                  key={item}
+                  key={item.id}
                   type="button"
                   aria-label={`公告 ${index + 1}`}
                   aria-current={index === notice ? "true" : undefined}

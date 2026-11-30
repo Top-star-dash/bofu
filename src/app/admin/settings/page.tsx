@@ -67,7 +67,9 @@ export default async function AdminSettingsPage() {
               }}
               notices={notices.map((notice) => ({
                 id: notice.id,
+                source: notice.source,
                 content: notice.content,
+                imageUrl: notice.imageUrl,
                 sortOrder: notice.sortOrder,
                 enabled: notice.enabled,
               }))}

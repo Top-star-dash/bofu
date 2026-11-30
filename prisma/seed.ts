@@ -15,7 +15,7 @@ const prisma = new PrismaClient({
 
 const PERMISSIONS = [
   ["activity", "活动配置"],
-  ["assets", "客户管理"],
+  ["assets", "素材管理"],
   ["prizes", "奖品管理"],
   ["rules", "规则管理"],
   ["consultants", "顾问管理"],
