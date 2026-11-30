@@ -15,6 +15,9 @@ export type ActivityFormData = {
   status: string;
   startAt: string;
   endAt: string;
+  timeDisplaySource: "TEXT" | "IMAGE";
+  timeDisplayText: string;
+  timeDisplayImageUrl: string;
   redeemDeadline: string;
   phone: string;
   address: string;
@@ -142,6 +145,11 @@ export default function ActivitySettings({
           startAt: new Date(form.startAt).toISOString(),
           endAt: new Date(form.endAt).toISOString(),
           redeemDeadline: new Date(form.redeemDeadline).toISOString(),
+          timeDisplayText: form.timeDisplayText.trim() || null,
+          timeDisplayImageUrl:
+            form.timeDisplaySource === "IMAGE"
+              ? form.timeDisplayImageUrl.trim() || null
+              : null,
         }),
       });
       const data = await response.json();
@@ -241,6 +249,57 @@ export default function ActivitySettings({
                     required
                   />
                 </Field>
+              </div>
+              <div className="md:col-span-2 rounded-xl border border-[#f0e2d2] bg-[#fffaf3] p-3">
+                <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+                  <legend className="mb-0.5 px-0 text-[12px] font-bold text-[#5a241a]">
+                    时间展示方式（H5）
+                  </legend>
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] font-normal text-[#3a2418]">
+                    <input
+                      type="radio"
+                      name="time-display-source"
+                      checked={form.timeDisplaySource === "TEXT"}
+                      onChange={() => set("timeDisplaySource", "TEXT")}
+                    />
+                    自定义文字
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] font-normal text-[#3a2418]">
+                    <input
+                      type="radio"
+                      name="time-display-source"
+                      checked={form.timeDisplaySource === "IMAGE"}
+                      onChange={() => set("timeDisplaySource", "IMAGE")}
+                    />
+                    自定义图片
+                  </label>
+                </fieldset>
+                {form.timeDisplaySource === "IMAGE" ? (
+                  <div className="mt-3">
+                    <ImageField
+                      label="活动时间图片"
+                      value={form.timeDisplayImageUrl}
+                      onChange={(value) => set("timeDisplayImageUrl", value)}
+                      compact
+                      hideUrlInput
+                      hint="如「活动时间」标题图"
+                    />
+                  </div>
+                ) : (
+                  <label className="mt-3 flex min-w-0 flex-col gap-1.5 text-[12px] font-bold text-[#5a241a]">
+                    <span>展示文案（留空则按开始/结束时间自动生成）</span>
+                    <textarea
+                      className={`${inputCls} resize-y`}
+                      rows={2}
+                      maxLength={500}
+                      value={form.timeDisplayText}
+                      onChange={(event) =>
+                        set("timeDisplayText", event.target.value)
+                      }
+                      placeholder="例：2026年11月23日09:00 - 12月31日24:00"
+                    />
+                  </label>
+                )}
               </div>
               <div className={`${row2} md:col-span-2`}>
                 <Field label="咨询热线">

@@ -100,6 +100,10 @@ model Activity {
   status          ActivityStatus @default(DRAFT)
   startAt         DateTime
   endAt           DateTime
+  /** H5 活动时间展示：TEXT=自定义文字（空则自动拼起止）；IMAGE=自定义图片 */
+  timeDisplaySource   NoticeSource @default(TEXT)
+  timeDisplayText     String?      @db.Text
+  timeDisplayImageUrl String?
   redeemDeadline  DateTime
   redeemPassword  String         @default("6666")
   phone           String         @default("0750-5236666")

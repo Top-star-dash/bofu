@@ -7,6 +7,9 @@ export type ActivityClient = {
   status: string;
   startAt: string;
   endAt: string;
+  timeDisplaySource: "TEXT" | "IMAGE";
+  timeDisplayText: string | null;
+  timeDisplayImageUrl: string | null;
   redeemDeadline: string;
   phone: string;
   address: string;

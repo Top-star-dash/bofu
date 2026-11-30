@@ -37,6 +37,9 @@ const schema = z.object({
     .optional(),
   startAt: dateField.optional(),
   endAt: dateField.optional(),
+  timeDisplaySource: z.enum(["TEXT", "IMAGE"]).optional(),
+  timeDisplayText: z.string().trim().max(500).optional().nullable(),
+  timeDisplayImageUrl: optionalMedia,
   redeemDeadline: dateField.optional(),
   redeemPassword: z.string().trim().min(1).max(32).optional(),
   phone: z.string().trim().max(32).optional(),
@@ -111,6 +114,21 @@ export async function PATCH(request: Request) {
       { message: "结束时间必须晚于开始时间" },
       { status: 400 },
     );
+  }
+
+  const nextSource = data.timeDisplaySource ?? activity.timeDisplaySource;
+  const nextImageUrl =
+    data.timeDisplayImageUrl !== undefined
+      ? data.timeDisplayImageUrl
+      : activity.timeDisplayImageUrl;
+  if (nextSource === "IMAGE" && !nextImageUrl?.trim()) {
+    return NextResponse.json(
+      { message: "请上传活动时间展示图片" },
+      { status: 400 },
+    );
+  }
+  if (data.timeDisplaySource === "TEXT") {
+    data.timeDisplayImageUrl = null;
   }
   if (
     data.tierAStaySec !== undefined &&

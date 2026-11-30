@@ -770,14 +770,33 @@ export default function ActivityPage({
         )}
         {/* 活动标题 */}
         <div className="activity-title">
-          {/* 活动开始时间 */}
-          {activity.status !== "ENDED" && (
-            <small className="activity-time">
-              <span>{formatDateTime(activity.startAt)}</span>
-              <span>至</span>
-              <span>{formatDateTime(activity.endAt)}</span>
-            </small>
-          )}
+          {/* 活动时间：文字或自定义图片 */}
+          {activity.status !== "ENDED" &&
+            (activity.timeDisplaySource === "IMAGE" &&
+            activity.timeDisplayImageUrl ? (
+              <img
+                className="activity-time-image"
+                src={
+                  safeMediaUrl(activity.timeDisplayImageUrl) ||
+                  activity.timeDisplayImageUrl
+                }
+                alt={activity.timeDisplayText?.trim() || "活动时间"}
+              />
+            ) : (
+              <small className="activity-time">
+                {activity.timeDisplayText?.trim() ? (
+                  <span className="activity-time-custom">
+                    {activity.timeDisplayText}
+                  </span>
+                ) : (
+                  <>
+                    <span>{formatDateTime(activity.startAt)}</span>
+                    <span>至</span>
+                    <span>{formatDateTime(activity.endAt)}</span>
+                  </>
+                )}
+              </small>
+            ))}
           {/* 活动状态 */}
           {activity.status !== "RUNNING" && (
             <em className="status-tip">

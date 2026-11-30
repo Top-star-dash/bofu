@@ -120,6 +120,11 @@ export function serializeActivityForClient(
     status: activity.runtimeStatus,
     startAt: activity.startAt.toISOString(),
     endAt: activity.endAt.toISOString(),
+    timeDisplaySource: activity.timeDisplaySource,
+    timeDisplayText: activity.timeDisplayText,
+    timeDisplayImageUrl:
+      normalizeMediaUrl(activity.timeDisplayImageUrl) ??
+      activity.timeDisplayImageUrl,
     redeemDeadline: activity.redeemDeadline.toISOString(),
     phone: activity.phone,
     address: activity.address,
