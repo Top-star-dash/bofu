@@ -7,6 +7,7 @@ import { canUse } from "@/lib/admin-guard";
 import { getCurrentActivity } from "@/lib/activity";
 import { getAdminSession } from "@/lib/auth";
 import { getStatsSummary, getStockWarnings, parseRange } from "@/lib/stats";
+import { prisma } from "@/lib/db";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -40,6 +41,8 @@ export default async function AdminStatsPage({
   const params = await searchParams;
   const from = pick(params, "from");
   const to = pick(params, "to");
+  const consultant = pick(params, "consultant");
+  const status = pick(params, "status");
   const range = parseRange(from, to);
 
   const activity = await getCurrentActivity();
@@ -52,12 +55,21 @@ export default async function AdminStatsPage({
     );
   }
 
-  const [{ overview, rows }, warnings] = await Promise.all([
+  const [{ overview, rows }, warnings, consultants] = await Promise.all([
     getStatsSummary(activity.id, range),
     getStockWarnings(activity.id),
+    prisma.consultant.findMany({
+      where: { activityId: activity.id },
+      orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+      select: { id: true, name: true },
+    }),
   ]);
 
-  const ranked = [...rows].sort(
+  // 筛选只作用于销售明细表与导出；顶部累计指标卡保持全量。
+  const visibleRows = consultant
+    ? rows.filter((row) => row.consultantId === consultant)
+    : rows;
+  const ranked = [...visibleRows].sort(
     (a, b) =>
       b.leads - a.leads || b.customers - a.customers || b.draws - a.draws,
   );
@@ -65,6 +77,8 @@ export default async function AdminStatsPage({
   const exportQuery = new URLSearchParams();
   if (from) exportQuery.set("from", from);
   if (to) exportQuery.set("to", to);
+  if (consultant) exportQuery.set("consultant", consultant);
+  if (status) exportQuery.set("status", status);
   const salesHref = `/api/admin/export/sales${
     exportQuery.toString() ? `?${exportQuery.toString()}` : ""
   }`;
@@ -85,6 +99,27 @@ export default async function AdminStatsPage({
           截止日期
           <input type="date" name="to" defaultValue={to} />
         </label>
+        <label>
+          归属顾问
+          <select name="consultant" defaultValue={consultant}>
+            <option value="">全部</option>
+            <option value="__unassigned__">未归属</option>
+            {consultants.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          核销状态
+          <select name="status" defaultValue={status}>
+            <option value="">全部</option>
+            <option value="PENDING">待核销</option>
+            <option value="REDEEMED">已核销</option>
+            <option value="EXPIRED">已过期</option>
+          </select>
+        </label>
         <button type="submit" className="admin-btn">
           统计
         </button>
@@ -92,12 +127,15 @@ export default async function AdminStatsPage({
           重置
         </Link>
         <a className="admin-btn secondary" href={salesHref}>
-          导出销售汇总 xlsx
+          导出有效点击与转化汇总表
         </a>
         <a className="admin-btn secondary" href={prizeHref}>
-          导出兑奖明细 xlsx
+          导出中奖与现场兑奖明细表
         </a>
       </form>
+      <p className="redeem-hint" style={{ marginTop: 0 }}>
+        日期与顾问筛选同时作用于两张导出表；「核销状态」只影响中奖与现场兑奖明细表。
+      </p>
 
       <div className="admin-grid">
         <article>
@@ -135,14 +173,14 @@ export default async function AdminStatsPage({
       </div>
 
       <div className="admin-card">
-        <h3 style={{ marginTop: 0 }}>销售推广转化（按顾问）</h3>
+        <h3 style={{ marginTop: 0 }}>销售推广有效点击与转化（按顾问）</h3>
         <table className="admin-table">
           <thead>
             <tr>
               <th>顾问</th>
               <th>团队</th>
               <th>分享码</th>
-              <th>触达客户</th>
+              <th>有效点击</th>
               <th>留资</th>
               <th>抽奖</th>
               <th>中奖</th>

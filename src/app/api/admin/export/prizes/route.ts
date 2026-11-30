@@ -17,7 +17,7 @@ function maskPhone(phone?: string | null) {
   return phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
 }
 
-/** G.3 《中奖兑奖明细》xlsx，支持日期 / 销售 / 核销状态筛选 */
+/** 《客户中奖与现场兑奖明细表》xlsx，支持日期 / 销售 / 核销状态筛选 */
 export async function GET(request: Request) {
   const guard = await guardApi("stats");
   if (guard.error) return guard.error;
@@ -47,7 +47,13 @@ export async function GET(request: Request) {
       ...(status === "PENDING" || status === "REDEEMED" || status === "EXPIRED"
         ? { redeemStatus: status }
         : {}),
-      ...(consultantId ? { customer: { consultantId } } : {}),
+      ...(
+        consultantId === "__unassigned__"
+          ? { customer: { consultantId: null } }
+          : consultantId
+            ? { customer: { consultantId } }
+            : {}
+      ),
     },
     orderBy: { createdAt: "desc" },
     include: {
@@ -65,7 +71,7 @@ export async function GET(request: Request) {
   workbook.creator = "博富·福美城抽奖系统";
   workbook.created = new Date();
 
-  const sheet = workbook.addWorksheet("中奖兑奖明细");
+  const sheet = workbook.addWorksheet("客户中奖与现场兑奖明细");
   sheet.columns = [
     { header: "中奖时间", key: "createdAt", width: 20 },
     { header: "奖品", key: "prizeName", width: 24 },
@@ -100,7 +106,7 @@ export async function GET(request: Request) {
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const filename = `中奖兑奖明细-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const filename = `客户中奖与现场兑奖明细表-${new Date().toISOString().slice(0, 10)}.xlsx`;
 
   await writeOperationLog(
     guard.session.sub,

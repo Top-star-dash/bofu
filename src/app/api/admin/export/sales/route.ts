@@ -5,7 +5,7 @@ import { getCurrentActivity } from "@/lib/activity";
 import { getStatsSummary, parseRange } from "@/lib/stats";
 import { writeOperationLog } from "@/lib/auth";
 
-/** G.3 《销售推广转化汇总》xlsx */
+/** 《销售推广有效点击与转化汇总表》xlsx；日期/顾问筛选只收窄明细行，总览保持全量 */
 export async function GET(request: Request) {
   const guard = await guardApi("stats");
   if (guard.error) return guard.error;
@@ -17,7 +17,13 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const range = parseRange(url.searchParams.get("from"), url.searchParams.get("to"));
+  const consultant = url.searchParams.get("consultant")?.trim() || "";
   const { overview, rows } = await getStatsSummary(activity.id, range);
+
+  // 「有效点击」即按 OpenID 去重的 customers；顾问筛选只收窄明细行，总览指标保持全量。
+  const visibleRows = consultant
+    ? rows.filter((row) => row.consultantId === consultant)
+    : rows;
 
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "博富·福美城抽奖系统";
@@ -42,12 +48,12 @@ export async function GET(request: Request) {
   ]);
   summary.getRow(1).font = { bold: true };
 
-  const sheet = workbook.addWorksheet("销售推广转化");
+  const sheet = workbook.addWorksheet("销售推广有效点击与转化汇总");
   sheet.columns = [
     { header: "顾问", key: "name", width: 18 },
     { header: "团队", key: "teamName", width: 14 },
     { header: "分享码", key: "shareCode", width: 14 },
-    { header: "触达客户", key: "customers", width: 12 },
+    { header: "有效点击", key: "customers", width: 12 },
     { header: "留资", key: "leads", width: 10 },
     { header: "留资率", key: "rate", width: 10 },
     { header: "抽奖", key: "draws", width: 10 },
@@ -56,7 +62,9 @@ export async function GET(request: Request) {
   ];
   sheet.getRow(1).font = { bold: true };
 
-  for (const row of [...rows].sort((a, b) => b.leads - a.leads || b.customers - a.customers)) {
+  for (const row of [...visibleRows].sort(
+    (a, b) => b.leads - a.leads || b.customers - a.customers,
+  )) {
     sheet.addRow({
       name: row.name,
       teamName: row.teamName || "",
@@ -73,12 +81,12 @@ export async function GET(request: Request) {
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const filename = `销售推广转化汇总-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const filename = `销售推广有效点击与转化汇总表-${new Date().toISOString().slice(0, 10)}.xlsx`;
 
   await writeOperationLog(
     guard.session.sub,
     "export.sales",
-    `${rows.length} 位顾问`,
+    `${visibleRows.length} 位顾问`,
   );
 
   return new NextResponse(Buffer.from(buffer), {

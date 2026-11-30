@@ -74,8 +74,10 @@ FLUSH PRIVILEGES;
 核销接口：`POST /api/admin/redeem`，`action=query|confirm`，需 `redeem` 权限。
 导出接口：
 - `GET /api/admin/leads/export`：线索 CSV（带 BOM），需 `leads` 权限。
-- `GET /api/admin/export/sales`：销售推广转化汇总 xlsx，需 `stats` 权限。
-- `GET /api/admin/export/prizes`：中奖兑奖明细 xlsx，支持 `from` / `to` / `consultant` / `status`，需 `stats` 权限。
+- `GET /api/admin/export/sales`：《销售推广有效点击与转化汇总表》xlsx，支持 `from` / `to` / `consultant`（`__unassigned__` = 未归属），需 `stats` 权限。顾问筛选只收窄明细行，总览指标卡保持全量。
+- `GET /api/admin/export/prizes`：《客户中奖与现场兑奖明细表》xlsx，支持 `from` / `to` / `consultant` / `status`（`PENDING` / `REDEEMED` / `EXPIRED`），需 `stats` 权限。
+
+`/admin/stats` 工具栏按日期、归属顾问、核销状态筛选；点「统计」应用筛选后，两个导出按钮会把当前条件透传给接口。「有效点击」即按 OpenID 去重的 customers。核销状态只影响中奖与现场兑奖明细表。
 
 
 ## Apache 反向代理
