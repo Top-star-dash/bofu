@@ -1702,7 +1702,8 @@ button {
 
 /* 紧凑图片列：宽屏用缩略图；窄屏用「预览」按钮（见下方 900px 媒体查询） */
 .image-field-preview-btn {
-  display: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 @media (max-width:900px) {
@@ -1728,19 +1729,6 @@ button {
   .admin-table th,
   .admin-table td {
     white-space: nowrap;
-  }
-
-  /* 奖品等紧凑图片列：窄屏隐藏缩略图，改用「预览」按钮，避免被挤成细缝 */
-  .image-field-thumb {
-    display: none;
-  }
-
-  .image-field-preview-btn {
-    display: inline-flex;
-  }
-
-  .image-field-empty {
-    display: none;
   }
 
   .admin-login-panel {

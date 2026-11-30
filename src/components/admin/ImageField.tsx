@@ -74,27 +74,28 @@ export default function ImageField({
         className={`flex flex-col gap-1 ${uploadOnly ? "min-w-0" : "min-w-[220px]"}`}
       >
         <div className="image-field-compact flex min-w-0 items-center gap-2">
-          {/* 宽屏：缩略图；窄屏（奖品等仅上传模式）：改为「预览」按钮，避免被挤成细缝 */}
-          {value ? (
-            <>
-              <span className={uploadOnly ? "image-field-thumb" : undefined}>
-                <PreviewableImage
-                  src={value}
-                  alt={label}
-                  title={label}
-                  className="h-12 w-12 shrink-0 rounded object-cover"
-                />
+          {/* 仅上传模式：一律「预览」按钮，避免表格里缩略图被挤成竖线 */}
+          {uploadOnly ? (
+            value ? (
+              <button
+                type="button"
+                className="image-field-preview-btn shrink-0 rounded-lg bg-[#fff3e4] px-3 py-2 text-[12px] font-bold text-[#8f281f]"
+                onClick={() => setPreviewOpen(true)}
+              >
+                预览
+              </button>
+            ) : (
+              <span className="image-field-empty shrink-0 text-[11px] text-[#9b7d64]">
+                无图
               </span>
-              {uploadOnly ? (
-                <button
-                  type="button"
-                  className="image-field-preview-btn shrink-0 rounded-lg bg-[#fff3e4] px-3 py-2 text-[12px] font-bold text-[#8f281f]"
-                  onClick={() => setPreviewOpen(true)}
-                >
-                  预览
-                </button>
-              ) : null}
-            </>
+            )
+          ) : value ? (
+            <PreviewableImage
+              src={value}
+              alt={label}
+              title={label}
+              className="h-12 w-12 shrink-0 rounded object-cover"
+            />
           ) : (
             <span className="image-field-empty flex h-12 w-12 shrink-0 items-center justify-center rounded bg-[#fff3e4] text-[11px] text-[#9b7d64]">
               无图
