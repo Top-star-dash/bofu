@@ -175,6 +175,99 @@ export async function getStatsSummary(
   };
 }
 
+/** 按客户去重统计参与过抽奖的人数（区别于抽奖次数） */
+export async function getDrawParticipantCount(activityId: string): Promise<number> {
+  return prisma.customer.count({
+    where: { activityId, drawRecords: { some: {} } },
+  });
+}
+
+export type PrizeProgressRow = {
+  key: string;
+  prizeId: string | null;
+  level: string;
+  name: string;
+  stock: number;
+  won: number;
+  redeemed: number;
+  /** 已抽中 / 库存，单位 % */
+  progress: number;
+  /** 已核销 / 已抽中，单位 % */
+  redeemRate: number;
+};
+
+/** 按奖品统计已抽中 / 已核销进度（活动开始至今） */
+export async function getPrizeProgress(
+  activityId: string,
+): Promise<PrizeProgressRow[]> {
+  const [prizes, records] = await Promise.all([
+    prisma.prize.findMany({
+      where: { activityId },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, level: true, stock: true },
+    }),
+    prisma.drawRecord.findMany({
+      where: { activityId, isWin: true },
+      select: {
+        prizeId: true,
+        prizeName: true,
+        prizeLevel: true,
+        redeemStatus: true,
+      },
+    }),
+  ]);
+
+  const prizeIds = new Set(prizes.map((prize) => prize.id));
+  const buckets = new Map<string, PrizeProgressRow>();
+  for (const prize of prizes) {
+    buckets.set(prize.id, {
+      key: prize.id,
+      prizeId: prize.id,
+      level: prize.level,
+      name: prize.name,
+      stock: prize.stock,
+      won: 0,
+      redeemed: 0,
+      progress: 0,
+      redeemRate: 0,
+    });
+  }
+
+  const round1 = (value: number) => Math.round(value * 1000) / 10;
+  for (const record of records) {
+    // 奖品被删除后 prizeId 置空，按名称归档，避免历史中奖记录丢失
+    const key =
+      record.prizeId && prizeIds.has(record.prizeId)
+        ? record.prizeId
+        : `name:${record.prizeName}`;
+    let row = buckets.get(key);
+    if (!row) {
+      row = {
+        key,
+        prizeId: null,
+        level: record.prizeLevel,
+        name: record.prizeName,
+        stock: 0,
+        won: 0,
+        redeemed: 0,
+        progress: 0,
+        redeemRate: 0,
+      };
+      buckets.set(key, row);
+    }
+    row.won += 1;
+    if (record.redeemStatus === "REDEEMED") row.redeemed += 1;
+  }
+
+  return [...buckets.values()]
+    .map((row) => ({
+      ...row,
+      progress: row.stock > 0 ? round1(row.won / row.stock) : 0,
+      redeemRate: row.won > 0 ? round1(row.redeemed / row.won) : 0,
+    }))
+    .sort((a, b) => b.won - a.won);
+}
+
 /** 北京时间当天 0 点 */
 export function shanghaiDayStart(now = new Date()) {
   const offsetMs = 8 * 60 * 60 * 1000;

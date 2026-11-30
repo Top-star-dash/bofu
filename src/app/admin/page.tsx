@@ -3,12 +3,22 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import AdminShell, { firstAllowedHref } from "@/components/admin/AdminShell";
+import DashboardAutoRefresh from "@/components/admin/DashboardAutoRefresh";
 import { canUse } from "@/lib/admin-guard";
 import { getCurrentActivity } from "@/lib/activity";
 import { activityStatusLabel } from "@/lib/activity-status";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getRangeDigest, parseRange, shanghaiDayStart } from "@/lib/stats";
+import {
+  getConsultantFunnel,
+  getDrawParticipantCount,
+  getPrizeProgress,
+  getRangeDigest,
+  parseRange,
+  shanghaiDayStart,
+  type FunnelRow,
+  type PrizeProgressRow,
+} from "@/lib/stats";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -54,6 +64,24 @@ export default async function AdminHomePage({
     prisma.drawRecord.count({ where: { isWin: true } }),
     prisma.adminUser.count(),
   ]);
+
+  const [visitorCount, drawParticipants, prizeProgress, topConsultants] =
+    await Promise.all([
+      activity
+        ? prisma.customer.count({ where: { activityId: activity.id } })
+        : Promise.resolve(0),
+      activity ? getDrawParticipantCount(activity.id) : Promise.resolve(0),
+      activity ? getPrizeProgress(activity.id) : Promise.resolve([]),
+      activity ? getConsultantFunnel(activity.id, {}) : Promise.resolve([]),
+    ]);
+
+  const rankedConsultants: FunnelRow[] = [...topConsultants]
+    .sort(
+      (a, b) =>
+        b.customers - a.customers || b.leads - a.leads || b.draws - a.draws,
+    )
+    .slice(0, 5);
+  const progressRows: PrizeProgressRow[] = prizeProgress;
 
   // 区间统计：默认近 7 天，支持今日 / 近 30 天与自定义日期
   const params = await searchParams;
@@ -102,7 +130,10 @@ export default async function AdminHomePage({
 
   return (
     <AdminShell session={session} current="/admin">
-      <h2 style={{ marginTop: 0 }}>数据概览</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 style={{ marginTop: 0 }}>数据概览</h2>
+        <DashboardAutoRefresh />
+      </div>
 
       <div className="admin-card flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -225,14 +256,32 @@ export default async function AdminHomePage({
           <h3 style={{ marginTop: 0 }}>累计总览</h3>
           <span className="text-[12px] text-[#8a6c5b]">活动开始至今</span>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
           {[
-            { label: "曝光量", value: activity?.exposureCount ?? 0 },
-            { label: "参与量", value: activity?.participateCount ?? 0 },
-            { label: "留资人数", value: leadCount },
-            { label: "抽奖次数", value: drawCount },
-            { label: "中奖人数", value: winCount },
-            { label: "后台用户", value: userCount },
+            {
+              label: "有效曝光",
+              value: activity?.exposureCount ?? 0,
+              hint: "授权客户 24h 去重，排除销售自点",
+            },
+            {
+              label: "授权访客",
+              value: visitorCount,
+              hint: "OpenID 去重，仅已授权客户",
+            },
+            {
+              label: "参与量",
+              value: activity?.participateCount ?? 0,
+              hint: "每次抽奖 +1",
+            },
+            { label: "留资人数", value: leadCount, hint: "" },
+            {
+              label: "抽奖人数",
+              value: drawParticipants,
+              hint: "按客户去重",
+            },
+            { label: "抽奖次数", value: drawCount, hint: "" },
+            { label: "中奖人数", value: winCount, hint: "" },
+            { label: "后台用户", value: userCount, hint: "" },
           ].map((item) => (
             <article
               key={item.label}
@@ -242,8 +291,107 @@ export default async function AdminHomePage({
               <strong className="mt-1 block text-[20px] font-bold text-[#b83224]">
                 {item.value}
               </strong>
+              {item.hint ? (
+                <span className="mt-1 block text-[11px] leading-4 text-[#a08a78]">
+                  {item.hint}
+                </span>
+              ) : null}
             </article>
           ))}
+        </div>
+      </div>
+
+      <div className="admin-card flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 style={{ marginTop: 0 }}>奖品发放进度</h3>
+          <span className="text-[12px] text-[#8a6c5b]">
+            活动开始至今 · 发放进度 = 已抽中 / 库存
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>奖项</th>
+                <th>名称</th>
+                <th>库存</th>
+                <th>已抽中</th>
+                <th>已核销</th>
+                <th>发放进度</th>
+                <th>核销率</th>
+              </tr>
+            </thead>
+            <tbody>
+              {progressRows.map((row) => (
+                <tr key={row.key}>
+                  <td>{row.level}</td>
+                  <td>{row.name}</td>
+                  <td>{row.stock}</td>
+                  <td>{row.won}</td>
+                  <td>{row.redeemed}</td>
+                  <td>
+                    <span className="flex items-center gap-2">
+                      <span className="h-2 w-24 overflow-hidden rounded-full bg-[#f1ece7]">
+                        <span
+                          className="block h-full rounded-full bg-[#b83224]"
+                          style={{
+                            width: `${Math.min(100, row.progress)}%`,
+                          }}
+                        />
+                      </span>
+                      <span>{row.progress}%</span>
+                    </span>
+                  </td>
+                  <td>{row.redeemRate}%</td>
+                </tr>
+              ))}
+              {!progressRows.length && (
+                <tr>
+                  <td colSpan={7}>暂无奖品数据</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="admin-card flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 style={{ marginTop: 0 }}>销售有效点击 Top 5</h3>
+          <Link className="admin-btn secondary" href="/admin/stats">
+            查看完整榜单
+          </Link>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>名次</th>
+                <th>顾问</th>
+                <th>团队</th>
+                <th>有效点击</th>
+                <th>留资</th>
+                <th>中奖</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rankedConsultants.map((row, index) => (
+                <tr key={row.consultantId}>
+                  <td>{index + 1}</td>
+                  <td>{row.name}</td>
+                  <td>{row.teamName ?? "-"}</td>
+                  <td>{row.customers}</td>
+                  <td>{row.leads}</td>
+                  <td>{row.wins}</td>
+                </tr>
+              ))}
+              {!rankedConsultants.length && (
+                <tr>
+                  <td colSpan={6}>暂无数据</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
