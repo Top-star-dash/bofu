@@ -73,6 +73,7 @@ export default function ConsultantPoster({
 }) {
   const [dataUrl, setDataUrl] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -170,7 +171,10 @@ export default function ConsultantPoster({
         textMaxWidth,
       );
 
-      if (!cancelled) setDataUrl(canvas.toDataURL("image/png"));
+      if (!cancelled) {
+        setDataUrl(canvas.toDataURL("image/png"));
+        setMessage("推广海报生成成功");
+      }
     }
 
     build().catch((err: unknown) => {
@@ -188,6 +192,7 @@ export default function ConsultantPoster({
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
+      setMessage("推广链接已复制");
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setError(link);
@@ -206,9 +211,12 @@ export default function ConsultantPoster({
         onClick={(event) => event.stopPropagation()}
       >
         <AdminToast
-          message={error}
-          type="error"
-          onClose={() => setError("")}
+          message={error || message}
+          type={error ? "error" : "success"}
+          onClose={() => {
+            setError("");
+            setMessage("");
+          }}
         />
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -252,6 +260,7 @@ export default function ConsultantPoster({
               className="admin-btn"
               href={dataUrl}
               download={`推广海报-${name || shareCode}.png`}
+              onClick={() => setMessage("海报下载已开始")}
             >
               下载海报
             </a>

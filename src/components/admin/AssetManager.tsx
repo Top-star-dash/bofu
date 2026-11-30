@@ -63,7 +63,6 @@ export default function AssetManager({ initial }: { initial: AssetRow[] }) {
         return;
       }
       update(row.key, { imageUrl: data.url });
-      setMessage(`已上传：${row.title || "素材"}`);
     } catch {
       setError("上传失败，请检查网络");
     } finally {
@@ -112,22 +111,30 @@ export default function AssetManager({ initial }: { initial: AssetRow[] }) {
   }
 
   async function remove(row: AssetRow) {
+    setError("");
+    setMessage("");
     if (!row.id) {
       setRows((prev) => prev.filter((item) => item.key !== row.key));
+      setMessage("已移除未保存素材");
       return;
     }
-    const response = await fetch("/api/admin/assets", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: row.id }),
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      setError(data.message || "删除失败");
-      return;
+    try {
+      const response = await fetch("/api/admin/assets", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.message || "删除失败");
+        return;
+      }
+      setRows((prev) => prev.filter((item) => item.key !== row.key));
+      setMessage(`已删除：${row.title || "素材"}`);
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    setRows((prev) => prev.filter((item) => item.key !== row.key));
-    router.refresh();
   }
 
   return (

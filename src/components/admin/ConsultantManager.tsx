@@ -53,10 +53,11 @@ export default function ConsultantManager({
   async function save(row: ConsultantRow) {
     setError("");
     setMessage("");
-    const response = await fetch("/api/admin/consultants", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    try {
+      const response = await fetch("/api/admin/consultants", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
         id: row.id,
         name: row.name,
         phone: row.phone,
@@ -71,15 +72,18 @@ export default function ConsultantManager({
         shareCode: row.shareCode,
         isDefault: row.isDefault,
         enabled: row.enabled,
-      }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(data.message || "保存失败");
-      return;
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.message || "保存失败");
+        return;
+      }
+      setMessage(`已保存：${row.name}`);
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    setMessage(`已保存：${row.name}`);
-    router.refresh();
   }
 
   async function remove(row: ConsultantRow) {
@@ -88,18 +92,23 @@ export default function ConsultantManager({
     if (!window.confirm(`确定删除顾问「${row.name}」？已有客户或线索时无法删除。`)) {
       return;
     }
-    const response = await fetch("/api/admin/consultants", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: row.id }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(data.message || "删除失败");
-      return;
+    try {
+      const response = await fetch("/api/admin/consultants", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.message || "删除失败");
+        return;
+      }
+      setRows((prev) => prev.filter((item) => item.id !== row.id));
+      setMessage(`已删除顾问：${row.name}`);
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    setRows((prev) => prev.filter((item) => item.id !== row.id));
-    router.refresh();
   }
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -108,25 +117,29 @@ export default function ConsultantManager({
     const form = new FormData(formEl);
     setError("");
     setMessage("");
-    const response = await fetch("/api/admin/consultants", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: form.get("name"),
-        phone: form.get("phone"),
-        shareCode: form.get("shareCode") || undefined,
-        title: form.get("title") || undefined,
-        teamName: form.get("teamName") || undefined,
-      }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(data.message || "新增失败");
-      return;
+    try {
+      const response = await fetch("/api/admin/consultants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.get("name"),
+          phone: form.get("phone"),
+          shareCode: form.get("shareCode") || undefined,
+          title: form.get("title") || undefined,
+          teamName: form.get("teamName") || undefined,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.message || "新增失败");
+        return;
+      }
+      formEl.reset();
+      setMessage("顾问已新增");
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    formEl.reset();
-    setMessage("顾问已新增");
-    router.refresh();
   }
 
   async function importRows(event: FormEvent<HTMLFormElement>) {
@@ -154,19 +167,23 @@ export default function ConsultantManager({
 
     setError("");
     setMessage("");
-    const response = await fetch("/api/admin/consultants/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rows: parsed }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(data.message || "导入失败");
-      return;
+    try {
+      const response = await fetch("/api/admin/consultants/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows: parsed }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.message || "导入失败");
+        return;
+      }
+      setMessage(`导入完成：新增 ${data.created} 条，跳过 ${data.skipped} 条重复分享码`);
+      event.currentTarget.reset();
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    setMessage(`导入完成：新增 ${data.created} 条，跳过 ${data.skipped} 条重复分享码`);
-    event.currentTarget.reset();
-    router.refresh();
   }
 
   async function importExcel(event: FormEvent<HTMLFormElement>) {
@@ -631,6 +648,7 @@ export default function ConsultantManager({
                 className="admin-btn"
                 href={qrSrc(qrRow.shareCode, true)}
                 download={`qrcode-${qrRow.shareCode}.png`}
+                onClick={() => setMessage("二维码下载已开始")}
               >
                 下载二维码
               </a>

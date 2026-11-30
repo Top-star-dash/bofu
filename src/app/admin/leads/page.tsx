@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import AdminDownloadButton from "@/components/admin/AdminDownloadButton";
 import AdminShell from "@/components/admin/AdminShell";
 import PreviewableImage from "@/components/admin/PreviewableImage";
 import { getAdminSession } from "@/lib/auth";
@@ -126,9 +127,11 @@ export default async function AdminLeadsPage({
         <Link className="admin-btn secondary" href="/admin/leads">
           重置
         </Link>
-        <a className="admin-btn secondary" href={exportHref}>
-          导出 CSV
-        </a>
+        <AdminDownloadButton
+          href={exportHref}
+          filename="线索导出.csv"
+          label="导出 CSV"
+        />
       </form>
 
       <div className="admin-card">

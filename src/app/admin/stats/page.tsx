@@ -2,6 +2,7 @@ export const instant = false;
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import AdminDownloadButton from "@/components/admin/AdminDownloadButton";
 import AdminShell, { firstAllowedHref } from "@/components/admin/AdminShell";
 import { canUse } from "@/lib/admin-guard";
 import { getCurrentActivity } from "@/lib/activity";
@@ -126,12 +127,16 @@ export default async function AdminStatsPage({
         <Link className="admin-btn secondary" href="/admin/stats">
           重置
         </Link>
-        <a className="admin-btn secondary" href={salesHref}>
-          导出有效点击与转化汇总表
-        </a>
-        <a className="admin-btn secondary" href={prizeHref}>
-          导出中奖与现场兑奖明细表
-        </a>
+        <AdminDownloadButton
+          href={salesHref}
+          filename="销售推广有效点击与转化汇总表.xlsx"
+          label="导出有效点击与转化汇总表"
+        />
+        <AdminDownloadButton
+          href={prizeHref}
+          filename="客户中奖与现场兑奖明细表.xlsx"
+          label="导出中奖与现场兑奖明细表"
+        />
       </form>
       <p className="redeem-hint" style={{ marginTop: 0 }}>
         日期与顾问筛选同时作用于两张导出表；「核销状态」只影响中奖与现场兑奖明细表。

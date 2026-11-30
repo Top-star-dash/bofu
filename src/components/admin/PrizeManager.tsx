@@ -82,6 +82,7 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
       return;
     }
     setRows((prev) => [...prev, newRow(prev.length)]);
+    setMessage("已新增奖品编辑行，请填写后保存");
   }
 
   async function remove(row: PrizeRow) {
@@ -89,21 +90,26 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
     setMessage("");
     if (!row.id) {
       setRows((prev) => prev.filter((item) => item.key !== row.key));
+      setMessage("已移除未保存奖品");
       return;
     }
-    const response = await fetch("/api/admin/prizes", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: row.id }),
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      setError(data.message || "删除失败");
-      return;
+    try {
+      const response = await fetch("/api/admin/prizes", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.message || "删除失败");
+        return;
+      }
+      setRows((prev) => prev.filter((item) => item.key !== row.key));
+      setMessage(`已删除：${row.name || row.level || "奖品"}`);
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    setRows((prev) => prev.filter((item) => item.key !== row.key));
-    setMessage(`已删除：${row.name || row.level || "奖品"}`);
-    router.refresh();
   }
 
   async function save(row: PrizeRow) {

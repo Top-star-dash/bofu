@@ -143,35 +143,44 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
       setError("请上传公告图片");
       return;
     }
-    const response = await fetch("/api/admin/notices", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(row),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(data.message || "保存失败");
-      return;
+    try {
+      const response = await fetch("/api/admin/notices", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(row),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.message || "保存失败");
+        return;
+      }
+      setMessage("公告已更新");
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    setMessage("公告已更新");
-    router.refresh();
   }
 
   async function remove(id: string) {
     setError("");
     setMessage("");
-    const response = await fetch("/api/admin/notices", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      setError(data.message || "删除失败");
-      return;
+    try {
+      const response = await fetch("/api/admin/notices", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.message || "删除失败");
+        return;
+      }
+      setRows((prev) => prev.filter((row) => row.id !== id));
+      setMessage("公告已删除");
+      router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     }
-    setRows((prev) => prev.filter((row) => row.id !== id));
-    router.refresh();
   }
 
   async function create() {
@@ -218,6 +227,8 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
       setCreating(false);
       setMessage("公告已新增");
       router.refresh();
+    } catch {
+      setError("网络异常，请稍后重试");
     } finally {
       setBusy(false);
     }

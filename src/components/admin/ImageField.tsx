@@ -26,6 +26,7 @@ export default function ImageField({
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -35,6 +36,7 @@ export default function ImageField({
 
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       const body = new FormData();
       body.append("file", file);
@@ -48,6 +50,7 @@ export default function ImageField({
         return;
       }
       onChange(data.url);
+      setMessage("图片上传成功");
     } catch {
       setError("上传失败，请检查网络");
     } finally {
@@ -75,9 +78,12 @@ export default function ImageField({
         className={`flex flex-col gap-1 ${uploadOnly ? "w-max" : "min-w-[220px]"}`}
       >
         <AdminToast
-          message={error}
-          type="error"
-          onClose={() => setError("")}
+          message={error || message}
+          type={error ? "error" : "success"}
+          onClose={() => {
+            setError("");
+            setMessage("");
+          }}
         />
         <div
           className={`image-field-compact flex items-center gap-2 ${
@@ -144,9 +150,12 @@ export default function ImageField({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <AdminToast
-        message={error}
-        type="error"
-        onClose={() => setError("")}
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
       />
       <span className="text-[12px] font-bold text-[#5a241a]">{label}</span>
       <div className="flex min-w-0 items-center gap-2">
