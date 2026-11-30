@@ -159,7 +159,7 @@ export default function ActivitySettings({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <nav className="flex flex-wrap gap-2 border-b border-[#ead7c2] pb-3">
         {TABS.map((item) => (
           <button
@@ -180,6 +180,7 @@ export default function ActivitySettings({
       {tab === "notice" ? (
         <NoticeManager notices={notices} />
       ) : (
+        <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#f0e2d2] bg-white p-4 md:grid-cols-2">
           {tab === "basic" && (
             <>
@@ -506,7 +507,6 @@ export default function ActivitySettings({
             </div>
           )}
         </div>
-      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -521,6 +521,8 @@ export default function ActivitySettings({
           {busy ? "保存中…" : "保存活动配置"}
         </button>
       </div>
-    </form>
+        </form>
+      )}
+    </div>
   );
 }
