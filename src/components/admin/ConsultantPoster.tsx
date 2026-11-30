@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AdminToast from "./AdminToast";
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -204,6 +205,11 @@ export default function ConsultantPoster({
         className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
+        <AdminToast
+          message={error}
+          type="error"
+          onClose={() => setError("")}
+        />
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="m-0 text-[15px] font-bold text-[#3a2418]">推广海报</h3>
@@ -222,11 +228,7 @@ export default function ConsultantPoster({
         </div>
 
         <div className="mt-4 flex justify-center">
-          {error ? (
-            <p className="m-0 rounded-xl bg-[#fff2df] px-4 py-6 text-center text-[12px] text-[#8f281f]">
-              {error}
-            </p>
-          ) : dataUrl ? (
+          {dataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={dataUrl}

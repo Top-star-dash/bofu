@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PERMISSION_MODULES } from "@/lib/permissions";
+import AdminToast from "./AdminToast";
 
 export type RoleRow = {
   id: string;
@@ -186,6 +187,14 @@ export default function RolesManager({ roles }: { roles: RoleRow[] }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="m-0 text-[15px] font-bold">角色管理</h3>
@@ -204,11 +213,6 @@ export default function RolesManager({ roles }: { roles: RoleRow[] }) {
           新建角色
         </button>
       </div>
-
-      {error && !editing && !creating ? (
-        <p className="error-text m-0">{error}</p>
-      ) : null}
-      {message ? <p className="ok-text m-0">{message}</p> : null}
 
       <div className="admin-card">
         <div className="overflow-x-auto">
@@ -284,7 +288,6 @@ export default function RolesManager({ roles }: { roles: RoleRow[] }) {
           subtitle={`${editing.name} · ${editing.code}${editing.isSystem ? "（系统预置）" : ""}`}
           onClose={() => setEditing(null)}
         >
-          {error ? <p className="error-text m-0 mb-3">{error}</p> : null}
           <form className="flex flex-col gap-3" onSubmit={saveEdit}>
             <label className="flex flex-col gap-1.5 text-[13px] font-bold">
               名称
@@ -355,7 +358,6 @@ export default function RolesManager({ roles }: { roles: RoleRow[] }) {
           subtitle="自定义角色编码与权限模块"
           onClose={() => setCreating(false)}
         >
-          {error ? <p className="error-text m-0 mb-3">{error}</p> : null}
           <form className="flex flex-col gap-3" onSubmit={onCreate}>
             <label className="flex flex-col gap-1.5 text-[13px] font-bold">
               编码

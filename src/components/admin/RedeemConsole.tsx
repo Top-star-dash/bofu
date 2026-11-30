@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { parseRedeemCodeInput } from "@/lib/redeem-code";
+import AdminToast from "./AdminToast";
 
 type RedeemRecord = {
   redeemCode: string;
@@ -370,6 +371,16 @@ export default function RedeemConsole({
 
   return (
     <div className="redeem-grid">
+      <AdminToast
+        message={message?.text || ""}
+        type={message?.error ? "error" : "success"}
+        onClose={() => setMessage(null)}
+      />
+      <AdminToast
+        message={pwdMessage?.text || ""}
+        type={pwdMessage?.error ? "error" : "success"}
+        onClose={() => setPwdMessage(null)}
+      />
       <section className="admin-card">
         <h3 style={{ marginTop: 0 }}>扫码 / 输入核销码</h3>
         <form className="redeem-form" onSubmit={onSubmit}>
@@ -443,11 +454,6 @@ export default function RedeemConsole({
             />
           ) : (
             <div id={SCANNER_REGION_ID} style={{ display: "none" }} />
-          )}
-          {message && (
-            <p className={message.error ? "error-text" : "redeem-hint"}>
-              {message.text}
-            </p>
           )}
         </form>
       </section>
@@ -556,11 +562,6 @@ export default function RedeemConsole({
               {pwdBusy ? "保存中…" : "保存新密码"}
             </button>
           </div>
-          {pwdMessage && (
-            <p className={pwdMessage.error ? "error-text" : "redeem-hint"}>
-              {pwdMessage.text}
-            </p>
-          )}
         </form>
       </section>
     </div>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import AdminToast from "./AdminToast";
 
 export type CustomerPrizeRow = {
   id: string;
@@ -123,6 +124,14 @@ export default function CustomerPrizes({
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminToast
+        message={error || toast}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setToast("");
+        }}
+      />
       <div className="grid gap-3 sm:grid-cols-3">
         {[
           { label: "中奖奖品", value: rows.length },
@@ -148,12 +157,6 @@ export default function CustomerPrizes({
             累计抽奖 {drawCount} 次 · 中奖 {rows.length} 次
           </span>
         </div>
-
-        {toast ? (
-          <p className="mt-3 rounded-lg bg-[#e8f5ec] px-3 py-2 text-[13px] text-[#1f7a41]">
-            {toast}
-          </p>
-        ) : null}
 
         {rows.length ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -279,9 +282,6 @@ export default function CustomerPrizes({
                       className="rounded-lg border border-[#e4c69f] bg-[#fffaf3] px-3 py-2.5 text-[14px] font-normal outline-none focus:border-[#b83224] focus:ring-2 focus:ring-[#b83224]/20"
                     />
                   </label>
-                  {error ? (
-                    <p className="m-0 text-[13px] text-[#b83224]">{error}</p>
-                  ) : null}
                   <button
                     type="button"
                     onClick={() => void confirm()}

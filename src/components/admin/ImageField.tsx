@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, useState } from "react";
+import AdminToast from "./AdminToast";
 import PreviewableImage, { AdminImageLightbox } from "./PreviewableImage";
 
 type Props = {
@@ -73,6 +74,11 @@ export default function ImageField({
       <div
         className={`flex flex-col gap-1 ${uploadOnly ? "w-max" : "min-w-[220px]"}`}
       >
+        <AdminToast
+          message={error}
+          type="error"
+          onClose={() => setError("")}
+        />
         <div
           className={`image-field-compact flex items-center gap-2 ${
             uploadOnly ? "flex-nowrap" : "min-w-0"
@@ -124,7 +130,6 @@ export default function ImageField({
             </button>
           ) : null}
         </div>
-        {error ? <em className="error-text">{error}</em> : null}
         {previewOpen && value ? (
           <AdminImageLightbox
             src={value}
@@ -138,6 +143,11 @@ export default function ImageField({
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
+      <AdminToast
+        message={error}
+        type="error"
+        onClose={() => setError("")}
+      />
       <span className="text-[12px] font-bold text-[#5a241a]">{label}</span>
       <div className="flex min-w-0 items-center gap-2">
         {!hideUrlInput ? (
@@ -167,7 +177,6 @@ export default function ImageField({
           className="h-16 w-16 rounded-lg object-cover"
         />
       ) : null}
-      {error ? <em className="error-text">{error}</em> : null}
     </div>
   );
 }

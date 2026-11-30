@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminToast from "./AdminToast";
 
 type Scope = "business" | "full";
 
@@ -29,10 +30,12 @@ export default function DataPurgePanel() {
   const [confirmText, setConfirmText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [result, setResult] = useState<Array<[string, number]>>([]);
 
   async function purge() {
     setError("");
+    setMessage("");
     setResult([]);
     if (confirmText.trim() !== "确认清空") {
       setError("请输入确认短语「确认清空」");
@@ -66,6 +69,7 @@ export default function DataPurgePanel() {
       setResult(
         Object.entries(data.removed || {}) as Array<[string, number]>,
       );
+      setMessage("数据清理完成");
       setPassword("");
       setConfirmText("");
       router.refresh();
@@ -78,6 +82,14 @@ export default function DataPurgePanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <div className="rounded-xl border border-[#f0c9c2] bg-[#fff7f5] p-3 text-[13px] text-[#8f281f]">
         ⚠️ 该操作会永久删除数据且不可恢复。执行前请确认已完成数据库备份。
       </div>
@@ -128,8 +140,6 @@ export default function DataPurgePanel() {
           />
         </label>
       </div>
-
-      {error ? <p className="error-text m-0">{error}</p> : null}
 
       <div>
         <button

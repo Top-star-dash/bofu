@@ -3,6 +3,7 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PERMISSION_MODULES } from "@/lib/permissions";
+import AdminToast from "./AdminToast";
 import RolesManager, { type RoleRow } from "./RolesManager";
 
 type RoleOption = {
@@ -325,6 +326,14 @@ export default function UsersManager({
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -365,11 +374,6 @@ export default function UsersManager({
               新增用户
             </button>
           </div>
-
-          {error && !editing && !roleUser && !creating ? (
-            <p className="error-text m-0">{error}</p>
-          ) : null}
-          {message ? <p className="ok-text m-0">{message}</p> : null}
 
           <div className="admin-card">
             <div className="overflow-x-auto">
@@ -460,7 +464,6 @@ export default function UsersManager({
               subtitle={`账号 ${editing.username}`}
               onClose={() => setEditing(null)}
             >
-              {error ? <p className="error-text m-0 mb-3">{error}</p> : null}
               <form className="flex flex-col gap-3" onSubmit={saveEdit}>
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold">
                   姓名
@@ -524,7 +527,6 @@ export default function UsersManager({
               subtitle={`${roleUser.name} · @${roleUser.username}`}
               onClose={() => setRoleUser(null)}
             >
-              {error ? <p className="error-text m-0 mb-3">{error}</p> : null}
               {roleUser.isSuperAdmin ? (
                 <p className="m-0 text-[13px] text-[#8a6c5b]">
                   超级管理员默认拥有全部权限，无需分配角色。
@@ -564,7 +566,6 @@ export default function UsersManager({
               subtitle="创建后台账号并分配角色（可多选）"
               onClose={() => setCreating(false)}
             >
-              {error ? <p className="error-text m-0 mb-3">{error}</p> : null}
               <form className="flex flex-col gap-3" onSubmit={onCreate}>
                 <label className="flex flex-col gap-1.5 text-[13px] font-bold">
                   登录账号

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminToast from "./AdminToast";
 import ImageField from "./ImageField";
 
 export type PrizeRow = {
@@ -187,6 +188,14 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
 
   return (
     <div className="admin-card">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       {stockLocked ? (
         <p className="error-text" style={{ marginTop: 0 }}>
           活动进行中：库存与剩余库存已锁定，避免与抽奖并发导致数据不一致。改库存前请先到{" "}
@@ -379,8 +388,6 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
         </table>
       </div>
 
-      {error && <p className="error-text">{error}</p>}
-      {message && <p className="ok-text">{message}</p>}
       <p className="redeem-hint">
         每行点「保存」写入该奖品；同时会按当前表格同步各行概率与启用（合计须为
         100%）。「兜底」奖品不扣库存；已有中奖记录的奖品请停用而非删除。改库存前先设为「维护中」。

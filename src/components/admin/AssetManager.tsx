@@ -2,6 +2,7 @@
 
 import { ChangeEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminToast from "./AdminToast";
 import PreviewableImage from "./PreviewableImage";
 
 export type AssetRow = {
@@ -131,6 +132,14 @@ export default function AssetManager({ initial }: { initial: AssetRow[] }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <div className="admin-toolbar">
         <button
           type="button"
@@ -146,9 +155,6 @@ export default function AssetManager({ initial }: { initial: AssetRow[] }) {
           缩略图点击放大；每行可单独上传图片。
         </span>
       </div>
-
-      {error && <p className="error-text">{error}</p>}
-      {message && <p className="ok-text text-[13px] font-bold text-[#2f6b3a]">{message}</p>}
 
       <div className="overflow-x-auto rounded-xl border border-[#f0e2d2] bg-white">
         <table className="admin-table min-w-[1180px]">

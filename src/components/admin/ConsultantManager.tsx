@@ -2,6 +2,7 @@
 
 import { FormEvent, Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminToast from "./AdminToast";
 import ImageField from "./ImageField";
 import PreviewableImage from "./PreviewableImage";
 import ConsultantPoster from "./ConsultantPoster";
@@ -259,6 +260,14 @@ export default function ConsultantManager({
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <nav className="flex flex-wrap gap-2 border-b border-[#ead7c2] pb-3">
         {tabs.map((item) => (
           <button
@@ -275,9 +284,6 @@ export default function ConsultantManager({
           </button>
         ))}
       </nav>
-      {error && <p className="error-text">{error}</p>}
-      {message && <p className="ok-text">{message}</p>}
-
       {tab === "list" && (
       <div className="admin-card">
         <h3 style={{ marginTop: 0 }}>顾问列表</h3>

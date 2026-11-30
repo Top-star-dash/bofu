@@ -2,6 +2,7 @@
 
 import { FormEvent, ReactNode, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminToast from "./AdminToast";
 import ImageField from "./ImageField";
 import NoticeManager from "./NoticeManager";
 import RulesRichEditor from "./RulesRichEditor";
@@ -168,6 +169,14 @@ export default function ActivitySettings({
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <nav className="flex flex-wrap gap-2 border-b border-[#ead7c2] pb-3">
         {TABS.map((item) => (
           <button
@@ -568,10 +577,6 @@ export default function ActivitySettings({
         </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          {error && <p className="error-text">{error}</p>}
-          {message && <p className="ok-text text-[13px] font-bold text-[#2f6b3a]">{message}</p>}
-        </div>
         <button
           type="submit"
           className="rounded-lg bg-[#b83224] px-4 py-2.5 text-[13px] font-bold text-white disabled:opacity-60"

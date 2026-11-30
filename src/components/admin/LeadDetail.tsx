@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminToast from "./AdminToast";
 
 const FIELD_CLASS =
   "rounded-lg border border-[#e4c69f] bg-white px-3 py-2 text-[13px] text-[#3a2418] outline-none focus:border-[#b83224] focus:ring-2 focus:ring-[#b832241a]";
@@ -154,7 +155,16 @@ export default function LeadDetail({
   }
 
   return (
-    <form className="flex max-w-3xl flex-col gap-4" onSubmit={submit}>
+    <>
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
+      <form className="flex max-w-3xl flex-col gap-4" onSubmit={submit}>
       <label className="flex flex-col gap-2 text-[13px] font-bold text-[#3a2418]">
         备注
         <textarea
@@ -189,14 +199,12 @@ export default function LeadDetail({
         </div>
       </div>
 
-      {error && <p className="error-text m-0">{error}</p>}
-      {message && <p className="ok-text m-0">{message}</p>}
-
       <div className="admin-actions">
         <button type="submit" disabled={busy}>
           {busy ? "保存中…" : "保存"}
         </button>
       </div>
-    </form>
+      </form>
+    </>
   );
 }

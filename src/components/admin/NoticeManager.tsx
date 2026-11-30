@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminToast from "./AdminToast";
 import ImageField from "./ImageField";
 
 type NoticeSource = "TEXT" | "IMAGE";
@@ -224,6 +225,14 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
 
   return (
     <div className="admin-card">
+      <AdminToast
+        message={error || message}
+        type={error ? "error" : "success"}
+        onClose={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="m-0">活动公告（H5 顶部大字轮播）</h3>
@@ -340,16 +349,12 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
         </tbody>
       </table>
 
-      {error && !creating ? <p className="error-text">{error}</p> : null}
-      {message ? <p className="ok-text">{message}</p> : null}
-
       {creating ? (
         <Modal
           title="新增公告"
           subtitle="先选来源：上传头图标题图片，或填写轮播文字"
           onClose={() => setCreating(false)}
         >
-          {error ? <p className="error-text m-0 mb-3">{error}</p> : null}
           <div className="flex flex-col gap-3">
             <SourcePicker
               name="create-notice-source"

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { FormEvent, useState } from "react";
+import AdminToast from "@/components/admin/AdminToast";
 import PreviewableImage from "@/components/admin/PreviewableImage";
 import { safeAdminNext } from "@/lib/admin-next";
 
@@ -41,6 +42,11 @@ export default function AdminLoginPage() {
 
   return (
     <div className="admin-login">
+      <AdminToast
+        message={error}
+        type="error"
+        onClose={() => setError("")}
+      />
       <div className="admin-login-panel">
         <aside className="admin-login-brand" aria-label="品牌标识">
           <div className="logo-stack">
@@ -83,7 +89,6 @@ export default function AdminLoginPage() {
               placeholder="请输入密码"
             />
           </label>
-          {error && <p className="error-text">{error}</p>}
           <button type="submit" disabled={loading}>
             {loading ? "登录中…" : "登录"}
           </button>
