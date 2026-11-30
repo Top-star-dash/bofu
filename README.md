@@ -28,6 +28,8 @@ FLUSH PRIVILEGES;
 
 ## 环境变量
 
+可参考仓库根目录 [`.env.example`](./.env.example) 复制为 `.env` 后填写（勿提交真实密钥）。
+
 | 变量 | 必填 | 说明 |
 |---|---|---|
 | `DATABASE_URL` | 是 | MySQL 连接串，`mysql://user:pass@host:3306/db`（Prisma 走 `@prisma/adapter-mariadb`，兼容 MySQL 8 / MariaDB 10.11）。`src/lib/db.ts` 会自动打开 `allowPublicKeyRetrieval`，避免本地 MySQL 8 连不上 |
