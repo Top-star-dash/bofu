@@ -1573,6 +1573,35 @@ button {
   box-shadow: 0 0 0 3px #b832241a;
 }
 
+/* 奖品「兑奖说明」：保留左右内边距与可见边框，避免贴边 */
+.prize-desc-cell {
+  min-width: 180px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.prize-desc-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 160px;
+  padding: 8px 12px;
+  border: 1px solid #e4c69f;
+  border-radius: 8px;
+  background: #fffaf3;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.prize-desc-input:focus {
+  outline: none;
+  border-color: #b83224;
+  background: white;
+  box-shadow: 0 0 0 3px #b832241a;
+}
+
 /* 顾问详情展开区 */
 .detail-row > td {
   padding: 14px 12px 18px;
@@ -2522,7 +2551,8 @@ button.redeem-qr-toggle {
 
 /* 抽奖结果：奖品兑奖说明（后台 description；空则段落为空） */
 .prize-description {
-  margin: 8px 0 0;
+  margin: 8px 4px 0;
+  padding: 0 8px;
   white-space: pre-line;
   text-wrap: balance;
   word-break: break-word;

@@ -259,9 +259,9 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                     onChange={(value) => update(row.key, { imageUrl: value })}
                   />
                 </td>
-                <td>
+                <td className="prize-desc-cell">
                   <textarea
-                    className="admin-inline-input"
+                    className="prize-desc-input"
                     rows={2}
                     maxLength={300}
                     value={row.description}
