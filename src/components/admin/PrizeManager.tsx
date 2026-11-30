@@ -213,12 +213,12 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="admin-table">
+        <table className="admin-table prize-admin-table">
           <thead>
             <tr>
               <th>奖项</th>
               <th>名称</th>
-              <th>图片</th>
+              <th className="prize-image-cell">图片</th>
               <th className="prize-desc-cell">兑奖说明</th>
               <th>库存</th>
               <th>剩余</th>
@@ -250,7 +250,7 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                     }
                   />
                 </td>
-                <td>
+                <td className="prize-image-cell">
                   <ImageField
                     compact
                     hideUrlInput

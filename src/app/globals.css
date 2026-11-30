@@ -1573,12 +1573,29 @@ button {
   box-shadow: 0 0 0 3px #b832241a;
 }
 
-/* 奖品「兑奖说明」列：与左右列拉开间距 */
-.admin-table td.prize-desc-cell,
-.admin-table th.prize-desc-cell {
-  min-width: 200px;
-  padding-left: 20px;
-  padding-right: 20px;
+/* 奖品表：列多时横向滚动，避免图片列与兑奖说明列互相压盖 */
+.prize-admin-table {
+  min-width: 1280px;
+  table-layout: auto;
+}
+
+.admin-table th.prize-image-cell,
+.admin-table td.prize-image-cell {
+  min-width: 220px;
+  width: 220px;
+  padding-left: 12px;
+  padding-right: 16px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.admin-table th.prize-desc-cell,
+.admin-table td.prize-desc-cell {
+  min-width: 240px;
+  padding-left: 16px;
+  padding-right: 16px;
+  vertical-align: middle;
+  overflow: hidden;
 }
 
 .prize-desc-input {

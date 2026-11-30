@@ -71,9 +71,13 @@ export default function ImageField({
     const uploadOnly = hideUrlInput;
     return (
       <div
-        className={`flex flex-col gap-1 ${uploadOnly ? "min-w-0" : "min-w-[220px]"}`}
+        className={`flex flex-col gap-1 ${uploadOnly ? "w-max" : "min-w-[220px]"}`}
       >
-        <div className="image-field-compact flex min-w-0 items-center gap-2">
+        <div
+          className={`image-field-compact flex items-center gap-2 ${
+            uploadOnly ? "flex-nowrap" : "min-w-0"
+          }`}
+        >
           {/* 仅上传模式：一律「预览」按钮，避免表格里缩略图被挤成竖线 */}
           {uploadOnly ? (
             value ? (
