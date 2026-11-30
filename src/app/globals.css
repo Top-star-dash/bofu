@@ -2520,6 +2520,14 @@ button.redeem-qr-toggle {
   margin-left: 0;
 }
 
+/* 抽奖结果：奖品兑奖说明（后台 description；空则段落为空） */
+.prize-description {
+  margin: 8px 0 0;
+  white-space: pre-line;
+  text-wrap: balance;
+  word-break: break-word;
+}
+
 /* 移出奖品列表后的领取提示 */
 .redeem-tip {
   margin: 6px 0 0;

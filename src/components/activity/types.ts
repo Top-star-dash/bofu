@@ -86,6 +86,7 @@ export type CustomerClient = {
     prizeName: string;
     prizeLevel: string;
     imageUrl: string | null;
+    description: string | null;
     isWin: boolean;
     redeemStatus: string;
     createdAt: string;
@@ -110,6 +111,7 @@ export type PrizeRecordClient = {
   prizeName: string;
   prizeLevel: string;
   imageUrl: string | null;
+  description: string | null;
   isWin: boolean;
   redeemStatus: string;
   createdAt: string;

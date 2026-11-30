@@ -183,6 +183,7 @@ export async function POST(request: Request) {
             prizeName: record.prizeName,
             prizeLevel: record.prizeLevel,
             imageUrl: normalizeMediaUrl(record.prize?.imageUrl) ?? null,
+            description: record.prize?.description ?? null,
             isWin: record.isWin,
             redeemStatus: record.redeemStatus,
             createdAt: record.createdAt,

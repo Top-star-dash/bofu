@@ -375,6 +375,7 @@ export default function ActivityPage({
         prizeName: string;
         prizeLevel: string;
         imageUrl?: string | null;
+        description?: string | null;
         isWin: boolean;
         redeemStatus: string;
         redeemCode: string;
@@ -410,6 +411,7 @@ export default function ActivityPage({
       prizeName: result.prizeName,
       prizeLevel: result.prizeLevel,
       imageUrl: result.imageUrl ?? null,
+      description: result.description ?? null,
       isWin: result.isWin,
       redeemStatus: result.redeemStatus,
       createdAt: new Date().toISOString(),
@@ -1400,9 +1402,8 @@ export default function ActivityPage({
                 <ul className="prize-list">
                   {renderPrizeItem(lastDraw, true)}
                 </ul>
-                <p>
-                  请于 {new Date(activity.redeemDeadline).toLocaleDateString("zh-CN")}{" "}
-                  前到 {activity.address} 现场领取。
+                <p className="prize-description">
+                  {lastDraw.description?.trim() || ""}
                 </p>
                 <p className="redeem-tip">到访请出示二维码或核销码，现场核销后失效</p>
                 <button

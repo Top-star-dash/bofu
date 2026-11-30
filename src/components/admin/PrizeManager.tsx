@@ -219,6 +219,7 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
               <th>奖项</th>
               <th>名称</th>
               <th>图片</th>
+              <th>兑奖说明</th>
               <th>库存</th>
               <th>剩余</th>
               <th>概率%</th>
@@ -256,6 +257,18 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
                     label={row.name || "奖品图"}
                     value={row.imageUrl}
                     onChange={(value) => update(row.key, { imageUrl: value })}
+                  />
+                </td>
+                <td>
+                  <textarea
+                    className="admin-inline-input"
+                    rows={2}
+                    maxLength={300}
+                    value={row.description}
+                    placeholder="抽奖结果弹窗展示；留空则不显示"
+                    onChange={(event) =>
+                      update(row.key, { description: event.target.value })
+                    }
                   />
                 </td>
                 <td>
@@ -359,7 +372,7 @@ export default function PrizeManager({ initial, activityStatus }: Props) {
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={10}>还没有奖品，点击「新增奖品」添加</td>
+                <td colSpan={11}>还没有奖品，点击「新增奖品」添加</td>
               </tr>
             )}
           </tbody>
