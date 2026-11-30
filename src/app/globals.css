@@ -1573,17 +1573,20 @@ button {
   box-shadow: 0 0 0 3px #b832241a;
 }
 
-/* 奖品「兑奖说明」：保留左右内边距与可见边框，避免贴边 */
-.prize-desc-cell {
-  min-width: 180px;
-  padding-left: 12px;
-  padding-right: 12px;
+/* 奖品「兑奖说明」列：与左右列拉开间距 */
+.admin-table td.prize-desc-cell,
+.admin-table th.prize-desc-cell {
+  min-width: 200px;
+  padding-left: 20px;
+  padding-right: 20px;
 }
 
 .prize-desc-input {
   box-sizing: border-box;
+  display: block;
   width: 100%;
-  min-width: 160px;
+  max-width: 100%;
+  margin: 0;
   padding: 8px 12px;
   border: 1px solid #e4c69f;
   border-radius: 8px;
