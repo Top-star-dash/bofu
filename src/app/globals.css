@@ -1416,6 +1416,52 @@ button {
   -webkit-overflow-scrolling: touch;
 }
 
+/* 侧边导航切换时，仅在内容区显示加载态（侧栏与顶栏保持可见） */
+.admin-content-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.admin-content-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #8f281f;
+  background: #fff9f2e6;
+  font-size: 14px;
+  /* 延迟显现：快速导航不闪遮罩 */
+  animation: admin-loading-fade .2s ease-out .15s both;
+}
+
+@keyframes admin-loading-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.admin-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #f0c3a8;
+  border-top-color: #8f281f;
+  border-radius: 50%;
+  animation: admin-spin .8s linear infinite;
+}
+
+@keyframes admin-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-spinner { animation-duration: 2.4s; }
+}
+
 .admin-card {
   padding: 18px;
   border-radius: 12px;

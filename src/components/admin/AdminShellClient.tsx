@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import LogoutButton from "@/components/admin/LogoutButton";
 
 export type NavItem = { href: string; label: string };
@@ -56,6 +57,21 @@ export default function AdminShellClient({
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+  const [isNavigating, startNavigation] = useTransition();
+
+  function handleNavClick(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) {
+    // 新标签页/新窗口打开时保留 Link 默认行为
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (href === pathname || href === current) return;
+    event.preventDefault();
+    setMenuOpen(false);
+    startNavigation(() => router.push(href));
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -81,6 +97,7 @@ export default function AdminShellClient({
           <Link
             key={item.href}
             href={item.href}
+            onClick={(event) => handleNavClick(event, item.href)}
             aria-current={current === item.href ? "page" : undefined}
           >
             {item.label}
@@ -121,7 +138,7 @@ export default function AdminShellClient({
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={() => setMenuOpen(false)}
+                  onClick={(event) => handleNavClick(event, item.href)}
                   aria-current={current === item.href ? "page" : undefined}
                   className={`${LINK_BASE} ${
                     current === item.href ? LINK_ACTIVE : ""
@@ -157,16 +174,28 @@ export default function AdminShellClient({
           </div>
           <LogoutButton />
         </div>
-        <div
-          className={[
-            "admin-content flex flex-col gap-4 !overflow-x-auto",
-            "[&>*]:shrink-0",
-            "[&>h2]:m-0 [&>h2]:text-lg [&>h2]:font-bold",
-            "[&>h3]:m-0 [&>p]:m-0",
-            "[&_.admin-card]:overflow-x-auto",
-          ].join(" ")}
-        >
-          {children}
+        <div className="admin-content-wrap">
+          <div
+            className={[
+              "admin-content flex flex-col gap-4 !overflow-x-auto",
+              "[&>*]:shrink-0",
+              "[&>h2]:m-0 [&>h2]:text-lg [&>h2]:font-bold",
+              "[&>h3]:m-0 [&>p]:m-0",
+              "[&_.admin-card]:overflow-x-auto",
+            ].join(" ")}
+          >
+            {children}
+          </div>
+          {isNavigating && (
+            <div
+              className="admin-content-loading"
+              role="status"
+              aria-live="polite"
+            >
+              <span className="admin-spinner" aria-hidden="true" />
+              <span>正在加载内容…</span>
+            </div>
+          )}
         </div>
       </div>
     </div>
