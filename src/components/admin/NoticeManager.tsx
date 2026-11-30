@@ -1,8 +1,8 @@
 "use client";
 
-import { ChangeEvent, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import PreviewableImage from "./PreviewableImage";
+import ImageField from "./ImageField";
 
 type NoticeSource = "TEXT" | "IMAGE";
 
@@ -104,85 +104,6 @@ function SourcePicker({
   );
 }
 
-/** 仅上传 + 宽图预览，不展示路径输入框 */
-function NoticeImageUpload({
-  value,
-  onChange,
-  busy,
-  onBusy,
-  onError,
-}: {
-  value: string;
-  onChange: (url: string) => void;
-  busy: boolean;
-  onBusy: (busy: boolean) => void;
-  onError: (message: string) => void;
-}) {
-  async function upload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    onBusy(true);
-    onError("");
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const response = await fetch("/api/admin/upload", {
-        method: "POST",
-        body,
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        onError(data.message || "上传失败");
-        return;
-      }
-      onChange(String(data.url || ""));
-    } catch {
-      onError("上传失败，请检查网络");
-    } finally {
-      onBusy(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="shrink-0 cursor-pointer rounded-lg bg-[#ffe6b8] px-3 py-2 text-[12px] font-bold text-[#8f281f]">
-          {busy ? "上传中…" : value ? "重新上传" : "上传图片"}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={upload}
-            className="hidden"
-            disabled={busy}
-          />
-        </label>
-        {value ? (
-          <button
-            type="button"
-            className="shrink-0 rounded-lg bg-[#f3e4d6] px-3 py-2 text-[12px] font-bold text-[#8f281f]"
-            onClick={() => onChange("")}
-          >
-            清除
-          </button>
-        ) : null}
-      </div>
-      {value ? (
-        <PreviewableImage
-          src={value}
-          alt="公告预览"
-          title="公告预览"
-          className="max-h-16 w-auto max-w-[280px] rounded bg-black object-contain"
-        />
-      ) : (
-        <p className="m-0 text-[12px] text-[#8a6c5b]">
-          建议上传两行标题 PNG（如「参与线上抽奖 / 抽豪华超大家电」）。
-        </p>
-      )}
-    </div>
-  );
-}
-
 export default function NoticeManager({ notices }: { notices: Notice[] }) {
   const router = useRouter();
   const [rows, setRows] = useState<Notice[]>(notices);
@@ -191,7 +112,6 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
   const [createContent, setCreateContent] = useState("");
   const [createImageUrl, setCreateImageUrl] = useState("");
   const [createSortOrder, setCreateSortOrder] = useState(1);
-  const [uploadBusy, setUploadBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -352,12 +272,13 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
               </td>
               <td>
                 {row.source === "IMAGE" ? (
-                  <NoticeImageUpload
+                  <ImageField
+                    label="公告图片"
                     value={row.imageUrl || ""}
                     onChange={(imageUrl) => update(row.id, { imageUrl })}
-                    busy={uploadBusy}
-                    onBusy={setUploadBusy}
-                    onError={setError}
+                    compact
+                    hideUrlInput
+                    hint="上传头图标题类 PNG"
                   />
                 ) : (
                   <textarea
@@ -440,16 +361,19 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
             />
             {createSource === "IMAGE" ? (
               <div className="rounded-lg border border-[#e4c69f] bg-[#fffaf3] p-3">
-                <strong className="mb-2 block text-[13px] text-[#3a2418]">
-                  公告图片
-                </strong>
-                <NoticeImageUpload
+                <ImageField
+                  label="公告图片"
                   value={createImageUrl}
                   onChange={setCreateImageUrl}
-                  busy={uploadBusy}
-                  onBusy={setUploadBusy}
-                  onError={setError}
+                  compact
+                  hideUrlInput
+                  hint="如头图标题两行金字 PNG"
                 />
+                {!createImageUrl ? (
+                  <p className="m-0 mt-2 text-[12px] text-[#8a6c5b]">
+                    建议上传两行标题 PNG（如「参与线上抽奖 / 抽豪华超大家电」）。
+                  </p>
+                ) : null}
               </div>
             ) : (
               <label className="flex flex-col gap-1.5 text-[13px] font-bold text-[#3a2418]">
@@ -487,7 +411,7 @@ export default function NoticeManager({ notices }: { notices: Notice[] }) {
               <button
                 type="button"
                 className="admin-btn"
-                disabled={busy || uploadBusy}
+                disabled={busy}
                 onClick={() => void create()}
               >
                 {busy ? "提交中…" : "确认新增"}
