@@ -1253,15 +1253,13 @@ export default function ActivityPage({
                     />
                   </label>
                   <label>
-                    意向户型
+                    购房需求
                     <select name="intentLayout" defaultValue="">
                       <option value="" disabled>
-                        请选择户型
+                        请选择
                       </option>
-                      <option>三房</option>
-                      <option>四房</option>
-                      <option>五房</option>
-                      <option>商铺</option>
+                      <option value="是">是</option>
+                      <option value="否">否</option>
                     </select>
                   </label>
                   <label>

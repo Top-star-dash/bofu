@@ -155,7 +155,7 @@ export default async function AdminLeadDetailPage({
   ];
 
   const profileInfo: InfoItem[] = [
-    { label: "意向户型", value: lead.intentLayout || "-" },
+    { label: "购房需求", value: lead.intentLayout || "-" },
     { label: "意向面积", value: lead.intentArea || "-" },
     { label: "关注点", value: lead.focusFactors || "-" },
     {

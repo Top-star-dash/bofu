@@ -7,7 +7,7 @@ import { hasPermission } from "@/lib/permissions";
 const COLUMNS = [
   "姓名",
   "手机号",
-  "意向户型",
+  "购房需求",
   "意向面积",
   "关注点",
   "预计到访",

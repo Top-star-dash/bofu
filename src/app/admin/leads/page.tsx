@@ -146,7 +146,7 @@ export default async function AdminLeadsPage({
               <th>姓名</th>
               <th>手机号</th>
               <th>微信昵称</th>
-              <th>意向户型</th>
+              <th>购房需求</th>
               <th>关注点</th>
               <th>预计到访</th>
               <th>顾问</th>
