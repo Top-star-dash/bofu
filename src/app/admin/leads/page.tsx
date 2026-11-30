@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import AdminDownloadButton from "@/components/admin/AdminDownloadButton";
 import AdminShell from "@/components/admin/AdminShell";
+import LeadPhone from "@/components/admin/LeadPhone";
 import PreviewableImage from "@/components/admin/PreviewableImage";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -158,7 +159,9 @@ export default async function AdminLeadsPage({
             {leads.map((lead) => (
               <tr key={lead.id}>
                 <td>{lead.name}</td>
-                <td>{lead.phone.replace(/(\d{3})\d{4}(\d{4})/, "$1****$2")}</td>
+                <td>
+                  <LeadPhone phone={lead.phone} />
+                </td>
                 <td>
                   {lead.customer.nickname || lead.customer.avatarUrl ? (
                     <span className="inline-flex items-center gap-2">
