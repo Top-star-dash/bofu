@@ -99,6 +99,11 @@ export default function ActivityPage({
   const [drawing, setDrawing] = useState(false);
   /** 当前 URL ?c= 对应顾问已停用：禁止本页抽奖 */
   const [shareLinkDisabled, setShareLinkDisabled] = useState(false);
+  /** 是否需要短信验证码（由 SMS_PROVIDER 决定） */
+  const [smsRequired, setSmsRequired] = useState(false);
+  const [smsCooldown, setSmsCooldown] = useState(0);
+  const [smsSending, setSmsSending] = useState(false);
+  const leadFormRef = useRef<HTMLFormElement>(null);
   const [giftAnimating, setGiftAnimating] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [redeemTarget, setRedeemTarget] = useState<string | null>(null);
@@ -189,6 +194,7 @@ export default function ActivityPage({
         if (response.ok) {
           setActivity(data.activity);
           setCustomer(data.customer);
+          setSmsRequired(Boolean(data.smsRequired));
           const linkDisabled = Boolean(data.shareLinkDisabled);
           setShareLinkDisabled(linkDisabled);
           // 销售链接对应顾问已停用：弹窗提示，本趟不再抢海报，且禁止抽奖
@@ -306,6 +312,57 @@ export default function ActivityPage({
     return false;
   }
 
+  useEffect(() => {
+    if (smsCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setSmsCooldown((sec) => Math.max(0, sec - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [smsCooldown]);
+
+  async function sendSmsCode() {
+    if (!customer) {
+      setModal("auth");
+      return;
+    }
+    if (smsSending || smsCooldown > 0) return;
+    const phone = String(
+      leadFormRef.current?.elements.namedItem("phone") instanceof HTMLInputElement
+        ? (leadFormRef.current.elements.namedItem("phone") as HTMLInputElement)
+            .value
+        : "",
+    ).trim();
+    if (!/^1\d{10}$/.test(phone)) {
+      showToast("请先填写正确的手机号码");
+      return;
+    }
+    setSmsSending(true);
+    try {
+      const response = await fetch("/api/sms/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (data.code === "NEED_AUTH") {
+          setModal("auth");
+          return;
+        }
+        showToast(data.message || "验证码发送失败");
+        return;
+      }
+      setSmsCooldown(
+        typeof data.cooldownSec === "number" ? data.cooldownSec : 60,
+      );
+      showToast("验证码已发送", "info");
+    } catch {
+      showToast("网络异常，请稍后重试");
+    } finally {
+      setSmsSending(false);
+    }
+  }
+
   async function submitLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!customer) {
@@ -313,12 +370,18 @@ export default function ActivityPage({
       return;
     }
     const form = new FormData(event.currentTarget);
+    const smsCode = String(form.get("smsCode") || "").trim();
+    if (smsRequired && !smsCode) {
+      showToast("请输入短信验证码");
+      return;
+    }
     const response = await fetch("/api/lead", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: form.get("name"),
         phone: form.get("phone"),
+        smsCode: smsRequired ? smsCode : undefined,
         intentLayout: form.get("intentLayout") || undefined,
         visitDate: form.get("visitDate") || undefined,
       }),
@@ -1236,7 +1299,7 @@ export default function ActivityPage({
               <>
                 <span>客户留资</span>
                 <h2 id="modal-title">留下信息，开启好运</h2>
-                <form onSubmit={submitLead}>
+                <form ref={leadFormRef} onSubmit={submitLead}>
                   <label>
                     客户姓名
                     <input name="name" required placeholder="请输入姓名" />
@@ -1252,6 +1315,35 @@ export default function ActivityPage({
                       placeholder="请输入手机号码"
                     />
                   </label>
+                  {smsRequired && (
+                    <label>
+                      短信验证码
+                      <div className="sms-code-row">
+                        <input
+                          name="smsCode"
+                          required
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]{4,8}"
+                          maxLength={8}
+                          autoComplete="one-time-code"
+                          placeholder="请输入验证码"
+                        />
+                        <button
+                          className="sms-send-button"
+                          type="button"
+                          disabled={smsSending || smsCooldown > 0}
+                          onClick={() => void sendSmsCode()}
+                        >
+                          {smsCooldown > 0
+                            ? `${smsCooldown}s`
+                            : smsSending
+                              ? "发送中"
+                              : "获取验证码"}
+                        </button>
+                      </div>
+                    </label>
+                  )}
                   <label>
                     购房需求
                     <select name="intentLayout" defaultValue="">

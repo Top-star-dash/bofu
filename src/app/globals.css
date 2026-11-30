@@ -1106,6 +1106,32 @@ button {
   background: white;
 }
 
+.sms-code-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.sms-code-row input {
+  min-width: 0;
+}
+
+.sms-send-button {
+  padding: 0 12px;
+  border: 1px solid #c9a06a;
+  border-radius: 4px;
+  background: #fff8ef;
+  color: #8a5a2b;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sms-send-button:disabled {
+  opacity: 0.55;
+}
+
 .submit-button {
   display: block;
   width: 100%;

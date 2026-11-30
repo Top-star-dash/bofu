@@ -4,10 +4,13 @@ import { getCurrentActivity } from "@/lib/activity";
 import { getCustomerSession } from "@/lib/customer-session";
 import { prisma } from "@/lib/db";
 import { computeLeadTier } from "@/lib/lead-tier";
+import { isSmsRequired } from "@/lib/sms";
+import { verifySmsCode } from "@/lib/sms/store";
 
 const schema = z.object({
   name: z.string().min(1).max(32),
   phone: z.string().regex(/^1\d{10}$/, "手机号格式不正确"),
+  smsCode: z.string().trim().max(8).optional(),
   intentLayout: z.string().optional(),
   intentArea: z.string().optional(),
   focusFactors: z.string().optional(),
@@ -30,6 +33,26 @@ export async function POST(request: Request) {
       { message: parsed.error.issues[0]?.message || "参数不正确" },
       { status: 400 },
     );
+  }
+
+  if (isSmsRequired()) {
+    if (!parsed.data.smsCode) {
+      return NextResponse.json(
+        { message: "请输入短信验证码" },
+        { status: 400 },
+      );
+    }
+    try {
+      await verifySmsCode(parsed.data.phone, parsed.data.smsCode);
+    } catch (error) {
+      return NextResponse.json(
+        {
+          message:
+            error instanceof Error ? error.message : "短信验证码校验失败",
+        },
+        { status: 400 },
+      );
+    }
   }
 
   const activity = await getCurrentActivity();

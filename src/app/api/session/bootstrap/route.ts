@@ -14,6 +14,7 @@ import {
   getCustomerSession,
 } from "@/lib/customer-session";
 import { prisma } from "@/lib/db";
+import { isSmsRequired } from "@/lib/sms";
 import { normalizeMediaUrl } from "@/lib/urls";
 
 const schema = z.object({
@@ -172,6 +173,7 @@ export async function POST(request: Request) {
       displayConsultant,
     ),
     shareLinkDisabled,
+    smsRequired: isSmsRequired(),
     customer: customer
       ? {
           id: customer.id,

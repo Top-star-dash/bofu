@@ -36,6 +36,34 @@ FLUSH PRIVILEGES;
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 生产必填 | 公众号 AppID / AppSecret（服务号需有网页授权权限） |
 | `PUBLIC_BASE_URL` | 建议 | 如 `https://bofu.gdruixiang.com`。反代后 `request.url` 是内网地址，配了它才能生成正确的回调域名 |
 | `WECHAT_OAUTH_SCOPE` | 否 | 默认 `snsapi_userinfo`（取昵称头像）；填 `snsapi_base` 则静默授权不取资料 |
+| `SMS_PROVIDER` | 否 | 短信验证：`none`（默认，不校验）/ `aliyun` / `baidu`。开启后 H5 留资需短信验证码 |
+| `ALIYUN_SMS_ACCESS_KEY_ID` / `ALIYUN_SMS_ACCESS_KEY_SECRET` | aliyun 时必填 | 阿里云短信 AccessKey |
+| `ALIYUN_SMS_SIGN_NAME` | 否 | 签名名称，默认 `锐翔科技` |
+| `ALIYUN_SMS_TEMPLATE_CODE` | 否 | 模板 CODE，默认 `SMS_317035268`（变量 `code`） |
+| `BAIDU_SMS_ACCESS_KEY_ID` / `BAIDU_SMS_SECRET_ACCESS_KEY` | baidu 时必填 | 百度云 SMS AccessKey |
+| `BAIDU_SMS_SIGNATURE_ID` | baidu 时必填 | 短信签名 **ID**（控制台「签名管理」复制，形如 `sms-sign-xxxx`，不是签名名称） |
+| `BAIDU_SMS_TEMPLATE_ID` | 否 | 模板 ID，默认 `sms-tmpl-rrrCBf64179`（变量 `SMSvCode`） |
+
+### 短信验证码
+
+- `SMS_PROVIDER=none`：留资表单不展示验证码，提交流程与原先一致。
+- `SMS_PROVIDER=aliyun|baidu`：bootstrap 返回 `smsRequired: true`；H5 留资展示「验证码 + 获取验证码」；`POST /api/sms/send` 发码，`POST /api/lead` 校验通过后才写入线索。
+- 规则：6 位数字、有效 5 分钟、同一手机号 60 秒内不可重复发送；校验成功即标记已用防重放；记录存 `SmsCode` 表（哈希）。
+- 示例（勿把真实密钥提交进 Git）：
+
+```env
+SMS_PROVIDER=none
+# SMS_PROVIDER=aliyun
+ALIYUN_SMS_ACCESS_KEY_ID=
+ALIYUN_SMS_ACCESS_KEY_SECRET=
+ALIYUN_SMS_SIGN_NAME=锐翔科技
+ALIYUN_SMS_TEMPLATE_CODE=SMS_317035268
+# SMS_PROVIDER=baidu
+BAIDU_SMS_ACCESS_KEY_ID=
+BAIDU_SMS_SECRET_ACCESS_KEY=
+BAIDU_SMS_SIGNATURE_ID=
+BAIDU_SMS_TEMPLATE_ID=sms-tmpl-rrrCBf64179
+```
 
 ## 微信授权
 

@@ -316,3 +316,16 @@ model OperationLog {
   createdAt DateTime  @default(now())
   user      AdminUser? @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
+
+/** 短信验证码：仅在 SMS_PROVIDER=aliyun|baidu 时使用 */
+model SmsCode {
+  id        String    @id @default(cuid())
+  phone     String
+  codeHash  String
+  provider  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
