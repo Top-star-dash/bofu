@@ -2557,21 +2557,27 @@ button.redeem-qr-toggle {
   margin-left: 0;
 }
 
-/* 抽奖结果：奖品兑奖说明（后台 description；空则段落为空） */
-.prize-description {
-  margin: 8px 4px 0;
-  padding: 0 8px;
+/* 抽奖结果：兑奖说明与下方 redeem-tip 同为居中 */
+.modal-panel .prize-description,
+.modal-panel .redeem-tip {
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  text-align: center;
+}
+
+.modal-panel .prize-description {
+  margin-top: 8px;
   white-space: pre-line;
   text-wrap: balance;
   word-break: break-word;
 }
 
-/* 移出奖品列表后的领取提示 */
-.redeem-tip {
-  margin: 6px 0 0;
+.modal-panel .redeem-tip {
+  margin-top: 6px;
   color: #b83224;
   font-size: 11px;
-  text-align: center;
 }
 
 .redeem-staff-link {
