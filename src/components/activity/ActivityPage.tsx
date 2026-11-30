@@ -1345,7 +1345,7 @@ export default function ActivityPage({
                     </label>
                   )}
                   <label>
-                    购房需求
+                    是否有购房需求
                     <select name="intentLayout" defaultValue="">
                       <option value="" disabled>
                         请选择
