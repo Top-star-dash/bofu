@@ -18,9 +18,17 @@ export async function createMpPhoneTicket(customerId: string) {
       "WX_MP_USERNAME 须为小程序原始 ID（gh_ 开头），不能填 AppID（wx 开头）。请到微信公众平台 → 设置 → 基本设置 复制「原始 ID」",
     );
   }
-  if (!process.env.WX_APP_ID?.trim() || !process.env.WX_APP_SECRET?.trim()) {
+  const appId = process.env.WX_APP_ID?.trim();
+  if (!appId || !process.env.WX_APP_SECRET?.trim()) {
     throw new Error("未配置小程序 WX_APP_ID / WX_APP_SECRET");
   }
+
+  // 微信开放标签默认跳正式版；联调未发布时可用 trial / develop
+  const rawEnvVersion = process.env.WX_MP_ENV_VERSION?.trim().toLowerCase();
+  const envVersion =
+    rawEnvVersion === "trial" || rawEnvVersion === "develop"
+      ? rawEnvVersion
+      : "release";
 
   const ticket = createTicketValue();
   const expiresAt = new Date(Date.now() + MP_PHONE_TICKET_TTL_MS);
@@ -28,15 +36,29 @@ export async function createMpPhoneTicket(customerId: string) {
     data: { ticket, customerId, expiresAt },
   });
 
+  // 跳转页路径（不含 query）；ticket / apiBase 由服务端追加
+  const pagePath = (
+    process.env.WX_MP_PATH?.trim() || "pages/phone/index"
+  )
+    .replace(/^\//, "")
+    .split("?")[0]
+    .replace(/\/$/, "");
+  if (!pagePath) {
+    throw new Error("WX_MP_PATH 不能为空");
+  }
+
   const params = new URLSearchParams({ ticket });
   const apiBase = process.env.PUBLIC_BASE_URL?.trim().replace(/\/$/, "");
   if (apiBase) {
     params.set("apiBase", apiBase);
   }
-  const path = `pages/phone/index?${params.toString()}`;
+  const path = `${pagePath}?${params.toString()}`;
   return {
     ticket,
+    // 开放标签 appid 必填，username 仅作旧版本 fallback
+    appId,
     username,
+    envVersion,
     path,
     expiresIn: Math.floor(MP_PHONE_TICKET_TTL_MS / 1000),
   };

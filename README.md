@@ -46,7 +46,9 @@ FLUSH PRIVILEGES;
 | `BAIDU_SMS_SIGNATURE_ID` | baidu 时必填 | 短信签名 **ID**（控制台「签名管理」复制，形如 `sms-sign-xxxx`，不是签名名称） |
 | `BAIDU_SMS_TEMPLATE_ID` | 否 | 模板 ID，默认 `sms-tmpl-rrrCBf64179`（变量 `SMSvCode`） |
 | `WX_APP_ID` / `WX_APP_SECRET` | miniprogram 时必填 | **小程序** AppID / Secret（与公众号 `WECHAT_*` 分开） |
-| `WX_MP_USERNAME` | miniprogram 时必填 | 小程序原始 ID（`gh_xxxx`），开放标签跳转用 |
+| `WX_MP_USERNAME` | miniprogram 时必填 | 小程序原始 ID（`gh_xxxx`），开放标签 `username` fallback；用**小程序账号**登录公众平台查看，不是服务号 AppID |
+| `WX_MP_PATH` | 否 | 开放标签跳转页路径，默认 `pages/phone/index`（勿带 query；服务端追加 `ticket` / `apiBase`） |
+| `WX_MP_ENV_VERSION` | 否 | 开放标签跳转的小程序版本：`release`（默认，正式版）/ `trial` / `develop`；未发布正式版时填 `trial` |
 
 ### 手机号校验（短信 / 小程序）
 
@@ -54,7 +56,7 @@ FLUSH PRIVILEGES;
 - `SMS_PROVIDER=aliyun|baidu`：bootstrap `phoneVerifyMode=sms`（`smsRequired: true`）；H5 展示「验证码 + 获取验证码」；`POST /api/sms/send` 发码，留资校验通过后才写入。
   - 规则：6 位数字、有效 5 分钟、同一手机号 60 秒内不可重复发送；防重放；`SmsCode` 表存哈希。
 - `SMS_PROVIDER=miniprogram`：bootstrap `phoneVerifyMode=miniprogram`；H5 用开放标签跳转「博富 · 福美城」小程序取号；`POST /api/mp/phone/ticket` → 小程序 `bind` → 关小程序回 H5 自动填入；留资须与已绑定手机号一致。
-  - 前置：公众号关联该小程序；JS 安全域名已配；小程序 request 合法域名含本站；`WX_MP_USERNAME` 已填。
+  - 前置：公众号已认证、JS 安全域名已配；小程序 request 合法域名含本站；`WX_MP_USERNAME` 填小程序 `gh_` 原始 ID。开放标签 `appid` 取 `WX_APP_ID`，`username` 仅作旧版本 fallback；默认跳正式版，联调可设 `WX_MP_ENV_VERSION=trial`。
 - 示例（勿把真实密钥提交进 Git）：
 
 ```env
@@ -73,6 +75,8 @@ BAIDU_SMS_TEMPLATE_ID=sms-tmpl-rrrCBf64179
 WX_APP_ID=
 WX_APP_SECRET=
 WX_MP_USERNAME=
+WX_MP_PATH=pages/phone/index
+WX_MP_ENV_VERSION=release
 ```
 
 ## 微信授权
