@@ -170,32 +170,20 @@ export default function MpPhoneLaunch({
 
   return (
     <div className="mp-phone-launch">
-      {!inWechat && (
-        <p className="assist-hint">
-          跳转小程序仅支持微信内打开。请用微信打开本活动页后再授权手机号。
-        </p>
-      )}
+      <p className="assist-hint">去小程序授权获取手机号</p>
       <div
         id={`mp-launch-${hostId}`}
         ref={hostRef}
         className="mp-phone-launch-host"
         aria-label="微信授权手机号"
       />
-      {inWechat && payload && !tagReady && (
-        <p className="assist-hint">正在准备跳转按钮…</p>
-      )}
-      {inWechat && tagReady && (
-        <p className="assist-hint">
-          请点击上方橙色按钮「微信授权手机号」进入小程序（「刷新入口」不会跳转）。
-        </p>
-      )}
       <button
         className="ghost-button mp-phone-refresh"
         type="button"
         disabled={loading}
         onClick={() => void ensureTicket()}
       >
-        {loading ? "准备中…" : "刷新入口（仅重新生成，不会跳转）"}
+        {loading ? "准备中…" : "刷新入口"}
       </button>
     </div>
   );

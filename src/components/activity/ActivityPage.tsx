@@ -1401,11 +1401,6 @@ export default function ActivityPage({
                         onNeedAuth={() => setModal("auth")}
                         onError={(message) => showToast(message)}
                       />
-                      {!mpPhone && inWechat && (
-                        <p className="assist-hint">
-                          授权成功后关闭小程序返回本页，手机号会自动填入。
-                        </p>
-                      )}
                     </div>
                   )}
                   {smsRequired && (
