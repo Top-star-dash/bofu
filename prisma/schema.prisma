@@ -329,3 +329,16 @@ model SmsCode {
 
   @@index([phone, createdAt])
 }
+
+/** 小程序取号凭证：SMS_PROVIDER=miniprogram 时使用 */
+model MpPhoneTicket {
+  id         String    @id @default(cuid())
+  ticket     String    @unique
+  customerId String
+  phone      String?
+  expiresAt  DateTime
+  boundAt    DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, boundAt])
+}

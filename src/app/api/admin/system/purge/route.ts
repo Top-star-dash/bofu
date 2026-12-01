@@ -65,6 +65,10 @@ export async function POST(request: Request) {
       // 2) 线索
       removed.leads = (await tx.lead.deleteMany()).count;
 
+      // 2.5) 短信 / 小程序取号凭证
+      removed.smsCodes = (await tx.smsCode.deleteMany()).count;
+      removed.mpPhoneTickets = (await tx.mpPhoneTicket.deleteMany()).count;
+
       // 3) 客户：先断开邀请关系（自引用外键）再删除
       await tx.customer.updateMany({ data: { inviterId: null, consultantId: null } });
       removed.customers = (await tx.customer.deleteMany()).count;

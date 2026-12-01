@@ -1132,6 +1132,21 @@ button {
   opacity: 0.55;
 }
 
+.mp-phone-auth {
+  display: grid;
+  gap: 8px;
+}
+
+.mp-phone-launch {
+  display: grid;
+  gap: 8px;
+}
+
+.mp-phone-refresh {
+  padding: 6px 0;
+  font-size: 12px;
+}
+
 .submit-button {
   display: block;
   width: 100%;

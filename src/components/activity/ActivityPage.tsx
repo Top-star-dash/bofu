@@ -8,6 +8,7 @@ import type {
   PrizeRecordClient,
 } from "./types";
 import WechatShare from "./WechatShare";
+import MpPhoneLaunch from "./MpPhoneLaunch";
 import GiftDrawAnimation from "./GiftDrawAnimation";
 import RedeemQrCard from "./RedeemQrCard";
 import { useStayTracking } from "./useStayTracking";
@@ -99,10 +100,15 @@ export default function ActivityPage({
   const [drawing, setDrawing] = useState(false);
   /** 当前 URL ?c= 对应顾问已停用：禁止本页抽奖 */
   const [shareLinkDisabled, setShareLinkDisabled] = useState(false);
-  /** 是否需要短信验证码（由 SMS_PROVIDER 决定） */
-  const [smsRequired, setSmsRequired] = useState(false);
+  /** none | sms | miniprogram（由 SMS_PROVIDER 决定） */
+  const [phoneVerifyMode, setPhoneVerifyMode] = useState<
+    "none" | "sms" | "miniprogram"
+  >("none");
+  const smsRequired = phoneVerifyMode === "sms";
+  const mpPhoneRequired = phoneVerifyMode === "miniprogram";
   const [smsCooldown, setSmsCooldown] = useState(0);
   const [smsSending, setSmsSending] = useState(false);
+  const [mpPhone, setMpPhone] = useState("");
   const leadFormRef = useRef<HTMLFormElement>(null);
   const [giftAnimating, setGiftAnimating] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -194,7 +200,14 @@ export default function ActivityPage({
         if (response.ok) {
           setActivity(data.activity);
           setCustomer(data.customer);
-          setSmsRequired(Boolean(data.smsRequired));
+          const mode =
+            data.phoneVerifyMode === "sms" ||
+            data.phoneVerifyMode === "miniprogram"
+              ? data.phoneVerifyMode
+              : data.smsRequired
+                ? "sms"
+                : "none";
+          setPhoneVerifyMode(mode);
           const linkDisabled = Boolean(data.shareLinkDisabled);
           setShareLinkDisabled(linkDisabled);
           // 销售链接对应顾问已停用：弹窗提示，本趟不再抢海报，且禁止抽奖
@@ -320,6 +333,48 @@ export default function ActivityPage({
     return () => window.clearTimeout(timer);
   }, [smsCooldown]);
 
+  async function refreshMpPhoneStatus(showSuccessToast = false) {
+    if (!mpPhoneRequired || !customer) return;
+    try {
+      const response = await fetch("/api/mp/phone/status", {
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return;
+      if (data.verified && data.phone) {
+        const next = String(data.phone);
+        setMpPhone((prev) => {
+          if (showSuccessToast && prev !== next) {
+            queueMicrotask(() => showToast("已获取微信手机号", "info"));
+          }
+          return next;
+        });
+      }
+    } catch {
+      // 回填失败静默，用户可再点授权
+    }
+  }
+
+  useEffect(() => {
+    if (!mpPhoneRequired || modal !== "lead" || !customer) return;
+    void refreshMpPhoneStatus(false);
+    const onShow = () => {
+      void refreshMpPhoneStatus(true);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshMpPhoneStatus(true);
+      }
+    };
+    window.addEventListener("pageshow", onShow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mpPhoneRequired, modal, customer?.id]);
+
   async function sendSmsCode() {
     if (!customer) {
       setModal("auth");
@@ -371,8 +426,17 @@ export default function ActivityPage({
     }
     const form = new FormData(event.currentTarget);
     const smsCode = String(form.get("smsCode") || "").trim();
+    const phone = String(form.get("phone") || "").trim();
     if (smsRequired && !smsCode) {
       showToast("请输入短信验证码");
+      return;
+    }
+    if (mpPhoneRequired && !mpPhone) {
+      showToast("请先通过微信授权手机号");
+      return;
+    }
+    if (mpPhoneRequired && mpPhone && phone !== mpPhone) {
+      showToast("请使用微信授权的手机号提交");
       return;
     }
     const response = await fetch("/api/lead", {
@@ -380,7 +444,7 @@ export default function ActivityPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: form.get("name"),
-        phone: form.get("phone"),
+        phone,
         smsCode: smsRequired ? smsCode : undefined,
         intentLayout: form.get("intentLayout") || undefined,
         visitDate: form.get("visitDate") || undefined,
@@ -762,6 +826,7 @@ export default function ActivityPage({
       {inWechat && activity ? (
         <WechatShare
           enabled
+          openTags={mpPhoneRequired}
           link={shareUrl}
           title={shareTitle}
           desc={activity.shareDesc || "参与线上抽奖，丰厚惊喜好礼等你来解锁"}
@@ -1306,15 +1371,42 @@ export default function ActivityPage({
                   </label>
                   <label>
                     手机号码
-                    <input
-                      name="phone"
-                      required
-                      type="tel"
-                      inputMode="numeric"
-                      pattern="1[0-9]{10}"
-                      placeholder="请输入手机号码"
-                    />
+                    {mpPhoneRequired ? (
+                      <input
+                        name="phone"
+                        required
+                        type="tel"
+                        inputMode="numeric"
+                        pattern="1[0-9]{10}"
+                        placeholder="请先微信授权手机号"
+                        value={mpPhone}
+                        readOnly
+                      />
+                    ) : (
+                      <input
+                        name="phone"
+                        required
+                        type="tel"
+                        inputMode="numeric"
+                        pattern="1[0-9]{10}"
+                        placeholder="请输入手机号码"
+                      />
+                    )}
                   </label>
+                  {mpPhoneRequired && (
+                    <div className="mp-phone-auth">
+                      <MpPhoneLaunch
+                        enabled={modal === "lead"}
+                        onNeedAuth={() => setModal("auth")}
+                        onError={(message) => showToast(message)}
+                      />
+                      {!mpPhone && (
+                        <p className="assist-hint">
+                          点击上方按钮打开小程序授权手机号，完成后关闭小程序返回本页即可自动填入。
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {smsRequired && (
                     <label>
                       短信验证码

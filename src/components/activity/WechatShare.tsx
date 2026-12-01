@@ -100,12 +100,15 @@ export default function WechatShare({
   title,
   desc,
   cover,
+  /** 启用 wx-open-launch-weapp 等开放标签（小程序取号） */
+  openTags = false,
 }: {
   enabled: boolean;
   link: string;
   title: string;
   desc: string;
   cover: string;
+  openTags?: boolean;
 }) {
   useEffect(() => {
     if (!enabled) return;
@@ -157,6 +160,9 @@ export default function WechatShare({
           nonceStr: config.nonceStr,
           signature: config.signature,
           jsApiList: ["updateAppMessageShareData", "updateTimelineShareData"],
+          ...(openTags
+            ? { openTagList: ["wx-open-launch-weapp"] }
+            : {}),
         });
 
         wx.error((res) => {
@@ -214,7 +220,7 @@ export default function WechatShare({
     return () => {
       cancelled = true;
     };
-  }, [enabled, link, title, desc, cover]);
+  }, [enabled, link, title, desc, cover, openTags]);
 
   return null;
 }

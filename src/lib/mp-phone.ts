@@ -1,0 +1,88 @@
+import { randomBytes } from "crypto";
+import { prisma } from "@/lib/db";
+import { MP_PHONE_TICKET_TTL_MS, PHONE_REGEX } from "@/lib/sms";
+import { getMpWeixinConfig, getPhoneNumberByCode } from "@/lib/wechat-mp";
+
+export function createTicketValue() {
+  return randomBytes(24).toString("hex");
+}
+
+export async function createMpPhoneTicket(customerId: string) {
+  const { username } = getMpWeixinConfig();
+  if (!username) {
+    throw new Error("未配置小程序原始 ID（WX_MP_USERNAME）");
+  }
+  if (!process.env.WX_APP_ID?.trim() || !process.env.WX_APP_SECRET?.trim()) {
+    throw new Error("未配置小程序 WX_APP_ID / WX_APP_SECRET");
+  }
+
+  const ticket = createTicketValue();
+  const expiresAt = new Date(Date.now() + MP_PHONE_TICKET_TTL_MS);
+  await prisma.mpPhoneTicket.create({
+    data: { ticket, customerId, expiresAt },
+  });
+
+  const params = new URLSearchParams({ ticket });
+  const apiBase = process.env.PUBLIC_BASE_URL?.trim().replace(/\/$/, "");
+  if (apiBase) {
+    params.set("apiBase", apiBase);
+  }
+  const path = `pages/phone/index?${params.toString()}`;
+  return {
+    ticket,
+    username,
+    path,
+    expiresIn: Math.floor(MP_PHONE_TICKET_TTL_MS / 1000),
+  };
+}
+
+export async function bindMpPhoneTicket(ticket: string, code: string) {
+  const row = await prisma.mpPhoneTicket.findUnique({ where: { ticket } });
+  if (!row) {
+    throw new Error("授权凭证无效，请返回活动页重新发起");
+  }
+  if (row.boundAt || row.phone) {
+    throw new Error("该授权已完成，请关闭小程序返回活动页");
+  }
+  if (row.expiresAt.getTime() < Date.now()) {
+    throw new Error("授权已过期，请返回活动页重新发起");
+  }
+
+  const phone = await getPhoneNumberByCode(code);
+  await prisma.mpPhoneTicket.update({
+    where: { id: row.id },
+    data: { phone, boundAt: new Date() },
+  });
+  return { phone };
+}
+
+export async function getBoundMpPhone(customerId: string) {
+  const row = await prisma.mpPhoneTicket.findFirst({
+    where: {
+      customerId,
+      phone: { not: null },
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { boundAt: "desc" },
+    select: { phone: true, boundAt: true },
+  });
+  if (!row?.phone) return null;
+  return { phone: row.phone, boundAt: row.boundAt };
+}
+
+/** 留资时校验：该客户近期已绑定且手机号一致 */
+export async function assertMpPhoneVerified(
+  customerId: string,
+  phone: string,
+) {
+  if (!PHONE_REGEX.test(phone)) {
+    throw new Error("手机号格式不正确");
+  }
+  const bound = await getBoundMpPhone(customerId);
+  if (!bound) {
+    throw new Error("请先通过微信授权手机号");
+  }
+  if (bound.phone !== phone) {
+    throw new Error("提交手机号与微信授权不一致，请重新授权");
+  }
+}

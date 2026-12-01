@@ -4,7 +4,8 @@ import { getCurrentActivity } from "@/lib/activity";
 import { getCustomerSession } from "@/lib/customer-session";
 import { prisma } from "@/lib/db";
 import { computeLeadTier } from "@/lib/lead-tier";
-import { isSmsRequired } from "@/lib/sms";
+import { assertMpPhoneVerified } from "@/lib/mp-phone";
+import { getPhoneVerifyMode, isSmsRequired } from "@/lib/sms";
 import { verifySmsCode } from "@/lib/sms/store";
 
 const schema = z.object({
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     );
   }
 
+  const phoneVerifyMode = getPhoneVerifyMode();
   if (isSmsRequired()) {
     if (!parsed.data.smsCode) {
       return NextResponse.json(
@@ -66,6 +68,20 @@ export async function POST(request: Request) {
   });
   if (!customer) {
     return NextResponse.json({ message: "客户不存在" }, { status: 404 });
+  }
+
+  if (phoneVerifyMode === "miniprogram") {
+    try {
+      await assertMpPhoneVerified(customer.id, parsed.data.phone);
+    } catch (error) {
+      return NextResponse.json(
+        {
+          message:
+            error instanceof Error ? error.message : "微信手机号校验失败",
+        },
+        { status: 400 },
+      );
+    }
   }
 
   const result = await prisma.$transaction(async (tx) => {
