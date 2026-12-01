@@ -13,9 +13,11 @@ type TicketPayload = {
   path: string;
 };
 
+const BTN_LABEL = "去小程序授权获取手机号";
+
 /**
  * 微信开放标签：跳转小程序取手机号。
- * 真正跳转点的是标签内「微信授权手机号」按钮，不是「刷新入口」。
+ * 界面只保留一句可点文案；微信内由开放标签承接点击，非微信内提示用微信打开。
  */
 export default function MpPhoneLaunch({
   enabled,
@@ -37,14 +39,13 @@ export default function MpPhoneLaunch({
     onNeedAuthRef.current = onNeedAuth;
     onErrorRef.current = onError;
   }, [onNeedAuth, onError]);
+
   const [payload, setPayload] = useState<TicketPayload | null>(null);
   const [loading, setLoading] = useState(false);
-  const [tagReady, setTagReady] = useState(false);
 
   async function ensureTicket() {
     if (loading) return;
     setLoading(true);
-    setTagReady(false);
     try {
       const response = await fetch("/api/mp/phone/ticket", { method: "POST" });
       const data = await response.json().catch(() => ({}));
@@ -73,24 +74,20 @@ export default function MpPhoneLaunch({
 
   useEffect(() => {
     if (!enabled) return;
-    // 避免在 effect 同步体内触发 setState：推迟到微任务
     queueMicrotask(() => void ensureTicket());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !payload) return;
-
-    if (!inWechat) {
-      host.innerHTML = "";
+    if (!host || !payload || !inWechat) {
+      if (host && (!payload || !inWechat)) host.innerHTML = "";
       return;
     }
 
     host.innerHTML = "";
 
     const launch = document.createElement("wx-open-launch-weapp");
-    // 官方文档：appid 必填，有 appid 时优先；username 仅作 fallback。
     if (payload.appId) launch.setAttribute("appid", payload.appId);
     launch.setAttribute("username", payload.username);
     launch.setAttribute("env-version", payload.envVersion || "release");
@@ -98,7 +95,6 @@ export default function MpPhoneLaunch({
     launch.setAttribute("id", `mp-launch-tag-${hostId}`);
     launch.style.display = "block";
     launch.style.width = "100%";
-    launch.style.minHeight = "44px";
 
     const script = document.createElement("script");
     script.type = "text/wxtag-template";
@@ -108,21 +104,20 @@ export default function MpPhoneLaunch({
   display: block;
   width: 100%;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 0;
   border: 0;
-  border-radius: 20px;
-  background: #c45c26;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 800;
-  text-align: center;
+  background: transparent;
+  color: #8a5a2b;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
 }
 </style>
-<button class="mp-phone-btn">微信授权手机号</button>
+<button class="mp-phone-btn">${BTN_LABEL}</button>
 `.trim();
     launch.appendChild(script);
 
-    const onReady = () => setTagReady(true);
     const onLaunchError = (event: Event) => {
       const detail = (event as CustomEvent<{ errMsg?: string }>).detail;
       onErrorRef.current?.(
@@ -130,7 +125,6 @@ export default function MpPhoneLaunch({
           "无法打开小程序：请确认公众号已关联该小程序，且 WX_MP_USERNAME 为 gh_ 原始 ID",
       );
     };
-    // JS-SDK config 成功后，若当前环境不支持开放标签会全局抛此事件
     const onOpenTagsError = (event: Event) => {
       const detail = (event as CustomEvent<{ errMsg?: string }>).detail;
       onErrorRef.current?.(
@@ -140,27 +134,20 @@ export default function MpPhoneLaunch({
       );
     };
     document.addEventListener("WeixinOpenTagsError", onOpenTagsError);
-    launch.addEventListener("ready", onReady);
     launch.addEventListener("error", onLaunchError);
     host.appendChild(launch);
 
     const timer = window.setTimeout(() => {
-      // 开放标签未升级成功时，内部按钮不会显示
       if (!host.querySelector("wx-open-launch-weapp")) return;
-      setTagReady((ready) => {
-        if (!ready) {
-          onErrorRef.current?.(
-            "小程序跳转按钮未就绪：请用微信打开本页，并确认 JS-SDK 签名与开放标签配置成功（可加 ?wxdebug=1）",
-          );
-        }
-        return ready;
-      });
+      // 开放标签未就绪时给一次提示（仍保留文案占位）
+      onErrorRef.current?.(
+        "小程序跳转未就绪：请确认在微信内打开，并检查 JS-SDK / 开放标签配置（可加 ?wxdebug=1）",
+      );
     }, 2500);
 
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("WeixinOpenTagsError", onOpenTagsError);
-      launch.removeEventListener("ready", onReady);
       launch.removeEventListener("error", onLaunchError);
       host.innerHTML = "";
     };
@@ -168,23 +155,42 @@ export default function MpPhoneLaunch({
 
   if (!enabled) return null;
 
+  // 非微信：可点提示；微信内：开放标签覆盖同一文案区域
+  if (!inWechat) {
+    return (
+      <div className="mp-phone-launch">
+        <button
+          className="mp-phone-link"
+          type="button"
+          disabled={loading}
+          onClick={() =>
+            onErrorRef.current?.("请使用微信打开本活动页后再授权手机号")
+          }
+        >
+          {loading ? "准备中…" : BTN_LABEL}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="mp-phone-launch">
-      <p className="assist-hint">去小程序授权获取手机号</p>
+      {!payload && (
+        <button
+          className="mp-phone-link"
+          type="button"
+          disabled={loading}
+          onClick={() => void ensureTicket()}
+        >
+          {loading ? "准备中…" : BTN_LABEL}
+        </button>
+      )}
       <div
         id={`mp-launch-${hostId}`}
         ref={hostRef}
         className="mp-phone-launch-host"
-        aria-label="微信授权手机号"
+        aria-label={BTN_LABEL}
       />
-      <button
-        className="ghost-button mp-phone-refresh"
-        type="button"
-        disabled={loading}
-        onClick={() => void ensureTicket()}
-      >
-        {loading ? "准备中…" : "刷新入口"}
-      </button>
     </div>
   );
 }

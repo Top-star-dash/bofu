@@ -1139,16 +1139,28 @@ button {
 
 .mp-phone-launch {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 
 .mp-phone-launch-host {
-  min-height: 44px;
+  min-height: 1.2em;
 }
 
-.mp-phone-refresh {
-  padding: 6px 0;
-  font-size: 12px;
+.mp-phone-link {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8a5a2b;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.mp-phone-link:disabled {
+  opacity: 0.55;
 }
 
 .submit-button {
