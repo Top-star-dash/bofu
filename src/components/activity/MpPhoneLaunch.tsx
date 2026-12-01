@@ -4,7 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 
 type TicketPayload = {
   ticket: string;
+  /** 开放标签必填：目标小程序 AppID（wx...） */
+  appId?: string;
+  /** 旧版本 fallback：目标小程序原始 ID（gh_...） */
   username: string;
+  /** release / trial / develop，默认 release */
+  envVersion?: string;
   path: string;
 };
 
@@ -27,8 +32,11 @@ export default function MpPhoneLaunch({
   const hostRef = useRef<HTMLDivElement>(null);
   const onNeedAuthRef = useRef(onNeedAuth);
   const onErrorRef = useRef(onError);
-  onNeedAuthRef.current = onNeedAuth;
-  onErrorRef.current = onError;
+
+  useEffect(() => {
+    onNeedAuthRef.current = onNeedAuth;
+    onErrorRef.current = onError;
+  }, [onNeedAuth, onError]);
   const [payload, setPayload] = useState<TicketPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [tagReady, setTagReady] = useState(false);
@@ -51,7 +59,9 @@ export default function MpPhoneLaunch({
       }
       setPayload({
         ticket: data.ticket,
+        appId: data.appId,
         username: data.username,
+        envVersion: data.envVersion,
         path: data.path,
       });
     } catch {
@@ -63,7 +73,8 @@ export default function MpPhoneLaunch({
 
   useEffect(() => {
     if (!enabled) return;
-    void ensureTicket();
+    // 避免在 effect 同步体内触发 setState：推迟到微任务
+    queueMicrotask(() => void ensureTicket());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
@@ -77,10 +88,12 @@ export default function MpPhoneLaunch({
     }
 
     host.innerHTML = "";
-    setTagReady(false);
 
     const launch = document.createElement("wx-open-launch-weapp");
+    // 官方文档：appid 必填，有 appid 时优先；username 仅作 fallback。
+    if (payload.appId) launch.setAttribute("appid", payload.appId);
     launch.setAttribute("username", payload.username);
+    launch.setAttribute("env-version", payload.envVersion || "release");
     launch.setAttribute("path", payload.path);
     launch.setAttribute("id", `mp-launch-tag-${hostId}`);
     launch.style.display = "block";
@@ -117,6 +130,16 @@ export default function MpPhoneLaunch({
           "无法打开小程序：请确认公众号已关联该小程序，且 WX_MP_USERNAME 为 gh_ 原始 ID",
       );
     };
+    // JS-SDK config 成功后，若当前环境不支持开放标签会全局抛此事件
+    const onOpenTagsError = (event: Event) => {
+      const detail = (event as CustomEvent<{ errMsg?: string }>).detail;
+      onErrorRef.current?.(
+        detail?.errMsg
+          ? `开放标签不可用：${detail.errMsg}`
+          : "开放标签不可用：请检查公众号认证、JS 接口安全域名与微信版本",
+      );
+    };
+    document.addEventListener("WeixinOpenTagsError", onOpenTagsError);
     launch.addEventListener("ready", onReady);
     launch.addEventListener("error", onLaunchError);
     host.appendChild(launch);
@@ -136,6 +159,7 @@ export default function MpPhoneLaunch({
 
     return () => {
       window.clearTimeout(timer);
+      document.removeEventListener("WeixinOpenTagsError", onOpenTagsError);
       launch.removeEventListener("ready", onReady);
       launch.removeEventListener("error", onLaunchError);
       host.innerHTML = "";
