@@ -127,6 +127,7 @@ export default function ActivityPage({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const posterRef = useRef<HTMLDialogElement>(null);
   const previewRef = useRef<HTMLDialogElement>(null);
+  const toastRef = useRef<HTMLElement>(null);
 
   const prizeRecords = customer?.prizes ?? [];
   const prizeTabs = [
@@ -576,8 +577,22 @@ export default function ActivityPage({
 
   useEffect(() => {
     if (!toast) return;
+    const el = toastRef.current;
+    // dialog.showModal() 在浏览器顶层；Toast 用 Popover 进入顶层，避免被留资等弹窗挡住
+    try {
+      el?.showPopover?.();
+    } catch {
+      // 不支持 Popover 时仍依赖 CSS z-index 兜底
+    }
     const timer = window.setTimeout(() => setToast(null), 3200);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      try {
+        el?.hidePopover?.();
+      } catch {
+        // ignore
+      }
+    };
   }, [toast]);
 
   useEffect(() => {
@@ -1716,7 +1731,9 @@ export default function ActivityPage({
       )}
 
       {toast && (
-        <div
+        <aside
+          ref={toastRef}
+          popover="manual"
           className={`toast-drawer toast-${toast.type}`}
           role="status"
           aria-live="polite"
@@ -1725,7 +1742,7 @@ export default function ActivityPage({
           <button type="button" aria-label="关闭提示" onClick={() => setToast(null)}>
             ×
           </button>
-        </div>
+        </aside>
       )}
     </main>
   );

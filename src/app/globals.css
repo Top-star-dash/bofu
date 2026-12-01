@@ -1139,28 +1139,40 @@ button {
 
 .mp-phone-launch {
   display: grid;
-  gap: 4px;
 }
 
-.mp-phone-launch-host {
-  min-height: 1.2em;
-}
-
-.mp-phone-link {
+.mp-phone-launch-host,
+.mp-phone-launch-host wx-open-launch-weapp {
   display: block;
   width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #8a5a2b;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: left;
-  text-decoration: underline;
+  min-height: 44px;
 }
 
-.mp-phone-link:disabled {
-  opacity: 0.55;
+.mp-phone-launch__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--red), var(--orange));
+  box-shadow: 0 6px 14px #d9322233;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.mp-phone-launch__button.is-muted {
+  color: #8a6c5b;
+  background: #f1e5d3;
+  box-shadow: none;
+}
+
+.mp-phone-launch__button:disabled {
+  opacity: 0.7;
+  cursor: wait;
 }
 
 .submit-button {
@@ -1258,15 +1270,20 @@ button {
 }
 
 .toast-drawer {
+  /* Popover 顶层覆盖 dialog.showModal()；覆盖 UA popover 默认居中样式 */
   position: fixed;
-  z-index: 30;
+  inset: auto;
+  margin: 0;
+  z-index: 2147483646;
   top: 12px;
   left: max(12px, calc((100vw - var(--page-max)) / 2 + 12px));
   display: flex;
   align-items: flex-start;
   gap: 10px;
   width: min(calc(min(100vw, var(--page-max)) - 24px), 280px);
+  max-width: min(calc(min(100vw, var(--page-max)) - 24px), 280px);
   padding: 12px 14px;
+  border: 0;
   border-radius: 0 10px 10px 0;
   border-left: 4px solid #ffd16b;
   color: #fff8ed;
@@ -1274,6 +1291,7 @@ button {
   box-shadow: 0 10px 28px #41150e44;
   font-size: 13px;
   line-height: 1.5;
+  overflow: visible;
   animation: toast-slide-in .28s ease-out;
 }
 
