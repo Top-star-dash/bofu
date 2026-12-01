@@ -69,6 +69,66 @@ async function resolveInviterId(
   return inviter.id;
 }
 
+function customerDetailInclude() {
+  return {
+    lead: true as const,
+    drawRecords: {
+      orderBy: { createdAt: "desc" as const },
+      include: { prize: true as const },
+    },
+  };
+}
+
+async function refreshExistingCustomer(
+  existing: {
+    id: string;
+    inviterId: string | null;
+    consultantId: string | null;
+    unionid: string | null;
+    nickname: string | null;
+    avatarUrl: string | null;
+  },
+  params: {
+    activityId: string;
+    consultantId?: string | null;
+    forceConsultantId?: string | null;
+    inviterId?: string | null;
+    unionid?: string | null;
+    nickname?: string | null;
+    avatarUrl?: string | null;
+  },
+) {
+  const unionid = params.unionid?.trim() || null;
+  const nickname = params.nickname?.trim() || null;
+  const avatarUrl = params.avatarUrl?.trim() || null;
+
+  // C.2.2：邀请关系只在为空时写入，首次锁定后不再改
+  const inviterId =
+    existing.inviterId ||
+    (await resolveInviterId(params.activityId, params.inviterId, existing.id));
+
+  await prisma.customer.update({
+    where: { id: existing.id },
+    data: {
+      lastActiveAt: new Date(),
+      consultantId:
+        params.forceConsultantId?.trim() ||
+        existing.consultantId ||
+        params.consultantId ||
+        undefined,
+      inviterId: inviterId || undefined,
+      // 有新资料则刷新；空值不抹掉已落库信息
+      unionid: unionid || existing.unionid,
+      nickname: nickname || existing.nickname,
+      avatarUrl: avatarUrl || existing.avatarUrl,
+    },
+  });
+  return prisma.customer.findUniqueOrThrow({
+    where: { id: existing.id },
+    include: customerDetailInclude(),
+  });
+}
+
 export async function ensureCustomer(params: {
   activityId: string;
   openid: string;
@@ -87,66 +147,49 @@ export async function ensureCustomer(params: {
         openid: params.openid,
       },
     },
-    include: { lead: true },
   });
+
+  if (existing) {
+    return refreshExistingCustomer(existing, params);
+  }
 
   const unionid = params.unionid?.trim() || null;
   const nickname = params.nickname?.trim() || null;
   const avatarUrl = params.avatarUrl?.trim() || null;
 
-  if (existing) {
-    // C.2.2：邀请关系只在为空时写入，首次锁定后不再改
-    const inviterId =
-      existing.inviterId ||
-      (await resolveInviterId(params.activityId, params.inviterId, existing.id));
-
-    await prisma.customer.update({
-      where: { id: existing.id },
+  try {
+    return await prisma.customer.create({
       data: {
-        lastActiveAt: new Date(),
-        consultantId:
-          params.forceConsultantId?.trim() ||
-          existing.consultantId ||
-          params.consultantId ||
+        activityId: params.activityId,
+        openid: params.openid,
+        unionid: unionid || undefined,
+        consultantId: params.consultantId || undefined,
+        inviterId:
+          (await resolveInviterId(params.activityId, params.inviterId)) ||
           undefined,
-        inviterId: inviterId || undefined,
-        // 有新资料则刷新；空值不抹掉已落库信息
-        unionid: unionid || existing.unionid,
-        nickname: nickname || existing.nickname,
-        avatarUrl: avatarUrl || existing.avatarUrl,
+        nickname: nickname || undefined,
+        avatarUrl: avatarUrl || undefined,
+        drawChance: 0,
       },
+      include: customerDetailInclude(),
     });
-    return prisma.customer.findUniqueOrThrow({
-      where: { id: existing.id },
-      include: {
-        lead: true,
-        drawRecords: {
-          orderBy: { createdAt: "desc" },
-          include: { prize: true },
+  } catch (error) {
+    // 并发 bootstrap（如 Strict Mode 双请求）可能同时 create，捕获后按已存在处理
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? String((error as { code?: string }).code)
+        : "";
+    if (code !== "P2002") throw error;
+
+    const raced = await prisma.customer.findUnique({
+      where: {
+        activityId_openid: {
+          activityId: params.activityId,
+          openid: params.openid,
         },
       },
     });
+    if (!raced) throw error;
+    return refreshExistingCustomer(raced, params);
   }
-
-  return prisma.customer.create({
-    data: {
-      activityId: params.activityId,
-      openid: params.openid,
-      unionid: unionid || undefined,
-      consultantId: params.consultantId || undefined,
-      inviterId:
-        (await resolveInviterId(params.activityId, params.inviterId)) ||
-        undefined,
-      nickname: nickname || undefined,
-      avatarUrl: avatarUrl || undefined,
-      drawChance: 0,
-    },
-    include: {
-      lead: true,
-      drawRecords: {
-        orderBy: { createdAt: "desc" },
-        include: { prize: true },
-      },
-    },
-  });
 }
