@@ -53,7 +53,7 @@ FLUSH PRIVILEGES;
 - `SMS_PROVIDER=none`：留资不校验手机号来源，表单与原先一致。
 - `SMS_PROVIDER=aliyun|baidu`：bootstrap `phoneVerifyMode=sms`（`smsRequired: true`）；H5 展示「验证码 + 获取验证码」；`POST /api/sms/send` 发码，留资校验通过后才写入。
   - 规则：6 位数字、有效 5 分钟、同一手机号 60 秒内不可重复发送；防重放；`SmsCode` 表存哈希。
-- `SMS_PROVIDER=miniprogram`：bootstrap `phoneVerifyMode=miniprogram`；H5 用开放标签跳转壳子小程序取号；`POST /api/mp/phone/ticket` → 小程序 `bind` → 关小程序回 H5 自动填入；留资须与已绑定手机号一致。
+- `SMS_PROVIDER=miniprogram`：bootstrap `phoneVerifyMode=miniprogram`；H5 用开放标签跳转「博富 · 福美城」小程序取号；`POST /api/mp/phone/ticket` → 小程序 `bind` → 关小程序回 H5 自动填入；留资须与已绑定手机号一致。
   - 前置：公众号关联该小程序；JS 安全域名已配；小程序 request 合法域名含本站；`WX_MP_USERNAME` 已填。
 - 示例（勿把真实密钥提交进 Git）：
 
