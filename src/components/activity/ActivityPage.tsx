@@ -1397,12 +1397,13 @@ export default function ActivityPage({
                     <div className="mp-phone-auth">
                       <MpPhoneLaunch
                         enabled={modal === "lead"}
+                        inWechat={inWechat}
                         onNeedAuth={() => setModal("auth")}
                         onError={(message) => showToast(message)}
                       />
-                      {!mpPhone && (
+                      {!mpPhone && inWechat && (
                         <p className="assist-hint">
-                          点击上方按钮打开小程序授权手机号，完成后关闭小程序返回本页即可自动填入。
+                          授权成功后关闭小程序返回本页，手机号会自动填入。
                         </p>
                       )}
                     </div>

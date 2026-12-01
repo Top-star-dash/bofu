@@ -12,6 +12,12 @@ export async function createMpPhoneTicket(customerId: string) {
   if (!username) {
     throw new Error("未配置小程序原始 ID（WX_MP_USERNAME）");
   }
+  // 开放标签 username 必须是 gh_ 开头的原始 ID，不能填 AppID（wx...）
+  if (!/^gh_[a-zA-Z0-9]+$/.test(username)) {
+    throw new Error(
+      "WX_MP_USERNAME 须为小程序原始 ID（gh_ 开头），不能填 AppID（wx 开头）。请到微信公众平台 → 设置 → 基本设置 复制「原始 ID」",
+    );
+  }
   if (!process.env.WX_APP_ID?.trim() || !process.env.WX_APP_SECRET?.trim()) {
     throw new Error("未配置小程序 WX_APP_ID / WX_APP_SECRET");
   }
