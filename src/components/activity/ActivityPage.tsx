@@ -480,8 +480,8 @@ export default function ActivityPage({
         name: form.get("name"),
         phone,
         smsCode: smsRequired ? smsCode : undefined,
-        intentLayout: form.get("intentLayout") || undefined,
-        visitDate: form.get("visitDate") || undefined,
+        intentLayout: String(form.get("intentLayout") || "").trim(),
+        visitDate: String(form.get("visitDate") || "").trim(),
       }),
     });
     const data = await response.json();
@@ -1484,7 +1484,7 @@ export default function ActivityPage({
                   )}
                   <label>
                     是否有购房需求
-                    <select name="intentLayout" defaultValue="">
+                    <select name="intentLayout" required defaultValue="">
                       <option value="" disabled>
                         请选择
                       </option>
@@ -1494,7 +1494,7 @@ export default function ActivityPage({
                   </label>
                   <label>
                     预计到访看房日期
-                    <input name="visitDate" type="date" />
+                    <input name="visitDate" type="date" required />
                   </label>
                   <button className="submit-button" type="submit">
                     提交并获得抽奖机会

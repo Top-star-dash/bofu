@@ -12,10 +12,16 @@ const schema = z.object({
   name: z.string().min(1).max(32),
   phone: z.string().regex(/^1\d{10}$/, "手机号格式不正确"),
   smsCode: z.string().trim().max(8).optional(),
-  intentLayout: z.string().optional(),
+  intentLayout: z.enum(["是", "否"], {
+    message: "请选择是否有购房需求",
+  }),
   intentArea: z.string().optional(),
   focusFactors: z.string().optional(),
-  visitDate: z.string().optional(),
+  visitDate: z
+    .string()
+    .trim()
+    .min(1, "请选择预计到访看房日期")
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "到访日期格式不正确"),
 });
 
 export async function POST(request: Request) {
