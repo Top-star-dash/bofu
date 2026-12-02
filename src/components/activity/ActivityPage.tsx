@@ -359,12 +359,29 @@ export default function ActivityPage({
   useEffect(() => {
     if (!mpPhoneRequired || modal !== "lead" || !customer) return;
     void refreshMpPhoneStatus(false);
-    const onShow = () => {
+
+    /** 从系统序返回时可能略晚于 bind 落库，短轮询几次 */
+    let pollTimer: number | null = null;
+    function pollAfterReturn() {
       void refreshMpPhoneStatus(true);
+      if (pollTimer != null) window.clearInterval(pollTimer);
+      let n = 0;
+      pollTimer = window.setInterval(() => {
+        n += 1;
+        void refreshMpPhoneStatus(true);
+        if (n >= 5 && pollTimer != null) {
+          window.clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }, 800);
+    }
+
+    const onShow = () => {
+      pollAfterReturn();
     };
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        void refreshMpPhoneStatus(true);
+        pollAfterReturn();
       }
     };
     window.addEventListener("pageshow", onShow);
@@ -372,6 +389,7 @@ export default function ActivityPage({
     return () => {
       window.removeEventListener("pageshow", onShow);
       document.removeEventListener("visibilitychange", onVisibility);
+      if (pollTimer != null) window.clearInterval(pollTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mpPhoneRequired, modal, customer?.id]);

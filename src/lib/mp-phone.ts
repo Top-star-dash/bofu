@@ -7,7 +7,10 @@ export function createTicketValue() {
   return randomBytes(24).toString("hex");
 }
 
-export async function createMpPhoneTicket(customerId: string) {
+export async function createMpPhoneTicket(
+  customerId: string,
+  options?: { apiBase?: string | null },
+) {
   const { username } = getMpWeixinConfig();
   if (!username) {
     throw new Error("未配置小程序原始 ID（WX_MP_USERNAME）");
@@ -48,7 +51,11 @@ export async function createMpPhoneTicket(customerId: string) {
   }
 
   const params = new URLSearchParams({ ticket });
-  const apiBase = process.env.PUBLIC_BASE_URL?.trim().replace(/\/$/, "");
+  const apiBase = (
+    options?.apiBase?.trim() ||
+    process.env.PUBLIC_BASE_URL?.trim() ||
+    ""
+  ).replace(/\/$/, "");
   if (apiBase) {
     params.set("apiBase", apiBase);
   }
@@ -60,6 +67,7 @@ export async function createMpPhoneTicket(customerId: string) {
     username,
     envVersion,
     path,
+    apiBase: apiBase || null,
     expiresIn: Math.floor(MP_PHONE_TICKET_TTL_MS / 1000),
   };
 }
