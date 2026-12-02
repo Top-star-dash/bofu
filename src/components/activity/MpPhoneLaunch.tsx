@@ -13,11 +13,10 @@ type TicketPayload = {
   path: string;
 };
 
-const BTN_LABEL = "去小程序授权获取手机号";
+const BTN_LABEL = "去小程序授权手机号";
 
 /**
- * 微信开放标签：跳转小程序取手机号。
- * 界面只保留一句可点文案；微信内由开放标签承接点击，非微信内提示用微信打开。
+ * 微信开放标签：点击按钮直接跳转小程序取手机号。
  */
 export default function MpPhoneLaunch({
   enabled,
@@ -74,6 +73,7 @@ export default function MpPhoneLaunch({
 
   useEffect(() => {
     if (!enabled) return;
+    // 避免在 effect 同步体内触发 setState：推迟到微任务
     queueMicrotask(() => void ensureTicket());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
@@ -81,11 +81,12 @@ export default function MpPhoneLaunch({
   useEffect(() => {
     const host = hostRef.current;
     if (!host || !payload || !inWechat) {
-      if (host && (!payload || !inWechat)) host.innerHTML = "";
+      if (host) host.innerHTML = "";
       return;
     }
 
     host.innerHTML = "";
+    host.dataset.ready = "";
 
     const launch = document.createElement("wx-open-launch-weapp");
     if (payload.appId) launch.setAttribute("appid", payload.appId);
@@ -95,6 +96,7 @@ export default function MpPhoneLaunch({
     launch.setAttribute("id", `mp-launch-tag-${hostId}`);
     launch.style.display = "block";
     launch.style.width = "100%";
+    launch.style.minHeight = "44px";
 
     const script = document.createElement("script");
     script.type = "text/wxtag-template";
@@ -103,26 +105,39 @@ export default function MpPhoneLaunch({
 .mp-phone-btn {
   display: block;
   width: 100%;
-  box-sizing: border-box;
-  padding: 0;
+  height: 44px;
+  padding: 0 12px;
   border: 0;
-  background: transparent;
-  color: #8a5a2b;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: left;
-  text-decoration: underline;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #d93222, #f26d42);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 44px;
+  text-align: center;
+  box-shadow: 0 6px 14px rgba(217, 50, 34, 0.28);
 }
+.mp-phone-btn__arrow {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 16px;
+  line-height: 1;
+  vertical-align: -1px;
+}
+.mp-phone-btn:active { opacity: 0.88; }
 </style>
-<button class="mp-phone-btn">${BTN_LABEL}</button>
+<button class="mp-phone-btn">${BTN_LABEL}<span class="mp-phone-btn__arrow">→</span></button>
 `.trim();
     launch.appendChild(script);
 
+    const onReady = () => {
+      host.dataset.ready = "1";
+    };
     const onLaunchError = (event: Event) => {
       const detail = (event as CustomEvent<{ errMsg?: string }>).detail;
       onErrorRef.current?.(
         detail?.errMsg ||
-          "无法打开小程序：请确认公众号已关联该小程序，且 WX_MP_USERNAME 为 gh_ 原始 ID",
+          "无法打开小程序：请确认开放标签的 appid 与小程序原始 ID 配置正确",
       );
     };
     const onOpenTagsError = (event: Event) => {
@@ -134,12 +149,13 @@ export default function MpPhoneLaunch({
       );
     };
     document.addEventListener("WeixinOpenTagsError", onOpenTagsError);
+    launch.addEventListener("ready", onReady);
     launch.addEventListener("error", onLaunchError);
     host.appendChild(launch);
 
     const timer = window.setTimeout(() => {
       if (!host.querySelector("wx-open-launch-weapp")) return;
-      // 开放标签未就绪时给一次提示（仍保留文案占位）
+      if (host.dataset.ready === "1") return;
       onErrorRef.current?.(
         "小程序跳转未就绪：请确认在微信内打开，并检查 JS-SDK / 开放标签配置（可加 ?wxdebug=1）",
       );
@@ -148,6 +164,7 @@ export default function MpPhoneLaunch({
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("WeixinOpenTagsError", onOpenTagsError);
+      launch.removeEventListener("ready", onReady);
       launch.removeEventListener("error", onLaunchError);
       host.innerHTML = "";
     };
@@ -155,19 +172,32 @@ export default function MpPhoneLaunch({
 
   if (!enabled) return null;
 
-  // 非微信：可点提示；微信内：开放标签覆盖同一文案区域
   if (!inWechat) {
     return (
       <div className="mp-phone-launch">
         <button
-          className="mp-phone-link"
+          className="mp-phone-launch__button is-muted"
           type="button"
-          disabled={loading}
           onClick={() =>
             onErrorRef.current?.("请使用微信打开本活动页后再授权手机号")
           }
         >
-          {loading ? "准备中…" : BTN_LABEL}
+          请用微信打开本活动页
+        </button>
+      </div>
+    );
+  }
+
+  if (!payload) {
+    return (
+      <div className="mp-phone-launch">
+        <button
+          className="mp-phone-launch__button"
+          type="button"
+          disabled={loading}
+          onClick={() => void ensureTicket()}
+        >
+          {loading ? "正在准备…" : BTN_LABEL}
         </button>
       </div>
     );
@@ -175,16 +205,6 @@ export default function MpPhoneLaunch({
 
   return (
     <div className="mp-phone-launch">
-      {!payload && (
-        <button
-          className="mp-phone-link"
-          type="button"
-          disabled={loading}
-          onClick={() => void ensureTicket()}
-        >
-          {loading ? "准备中…" : BTN_LABEL}
-        </button>
-      )}
       <div
         id={`mp-launch-${hostId}`}
         ref={hostRef}
