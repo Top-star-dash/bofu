@@ -1,12 +1,8 @@
 # Agent 指引
 
-**知识入口（必读）**：[知识索引.md](./知识索引.md)
+文档已迁至 [`docs/`](./docs/)。**知识入口（必读）**：[docs/知识索引.md](./docs/知识索引.md)
 
-- 布局/弹窗/Toast → `页面布局.md`
-- 业务与验收 → `项目方案.md` / `功能清单.md`
-- 启动与环境 → `README.md`
-- 微信授权 / JS-SDK / 朋友圈分享 → `微信开发.md`
-- 改完同步文案并提交 → `.cursor/rules/update-docs-and-commit.mdc`
+其余约定见 [docs/AGENTS.md](./docs/AGENTS.md)。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

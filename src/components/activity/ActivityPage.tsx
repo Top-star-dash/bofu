@@ -110,6 +110,9 @@ export default function ActivityPage({
   const [smsSending, setSmsSending] = useState(false);
   const [mpPhone, setMpPhone] = useState("");
   const leadFormRef = useRef<HTMLFormElement>(null);
+  /** 留资提交成功后关弹窗不作废小程序取号；未提交关闭则作废 */
+  const leadSubmitOkRef = useRef(false);
+  const prevModalRef = useRef<ModalKind>(null);
   const [giftAnimating, setGiftAnimating] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [redeemTarget, setRedeemTarget] = useState<string | null>(null);
@@ -394,6 +397,18 @@ export default function ActivityPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mpPhoneRequired, modal, customer?.id]);
 
+  /** 未提交就离开留资弹窗：作废小程序取号，下次须重新授权 */
+  useEffect(() => {
+    const prev = prevModalRef.current;
+    prevModalRef.current = modal;
+    if (prev !== "lead" || modal === "lead" || !mpPhoneRequired) return;
+    const submitted = leadSubmitOkRef.current;
+    leadSubmitOkRef.current = false;
+    if (submitted) return;
+    setMpPhone("");
+    void fetch("/api/mp/phone/discard", { method: "POST" }).catch(() => {});
+  }, [modal, mpPhoneRequired]);
+
   async function sendSmsCode() {
     if (!customer) {
       setModal("auth");
@@ -483,6 +498,8 @@ export default function ActivityPage({
         ? { ...prev, hasLead: true, drawChance: data.drawChance }
         : prev,
     );
+    leadSubmitOkRef.current = true;
+    setMpPhone("");
     setModal(null);
     showToast("留资成功，已获得抽奖机会", "info");
   }

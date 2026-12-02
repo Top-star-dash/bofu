@@ -122,3 +122,8 @@ export async function assertMpPhoneVerified(
     throw new Error("提交手机号与微信授权不一致，请重新授权");
   }
 }
+
+/** 作废该客户全部小程序取号凭证（关留资弹窗未提交时调用） */
+export async function discardMpPhoneAuth(customerId: string) {
+  await prisma.mpPhoneTicket.deleteMany({ where: { customerId } });
+}
