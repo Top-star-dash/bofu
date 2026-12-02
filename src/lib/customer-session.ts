@@ -10,14 +10,23 @@ function getSecret() {
   return new TextEncoder().encode(secret);
 }
 
+/** 当前服务号 AppID；会话绑定到具体公众号，切换 AppID 后旧会话自动失效 */
+function getCurrentAppId() {
+  return process.env.WECHAT_APP_ID?.trim() || null;
+}
+
 export type CustomerSession = {
   customerId: string;
   activityId: string;
   openid: string;
+  /** 签发会话时的服务号 AppID；旧版本 cookie 无此字段 */
+  appId?: string;
 };
 
 export async function createCustomerSession(payload: CustomerSession) {
-  const token = await new SignJWT(payload as JWTPayload & CustomerSession)
+  const appId = payload.appId ?? getCurrentAppId() ?? undefined;
+  const token = await new SignJWT({ ...payload, appId } as JWTPayload &
+    CustomerSession)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("30d")
@@ -39,10 +48,18 @@ export async function getCustomerSession(): Promise<CustomerSession | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, getSecret());
+    const appId = payload.appId ? String(payload.appId) : undefined;
+    // 切换服务号后，旧 openid 属于旧 AppID，继续使用会建出无资料的裸客户。
+    // 生产环境遇到不匹配直接视为未登录，让首页重新走 OAuth。
+    const currentAppId = getCurrentAppId();
+    if (currentAppId && appId !== currentAppId) {
+      return null;
+    }
     return {
       customerId: String(payload.customerId),
       activityId: String(payload.activityId),
       openid: String(payload.openid),
+      appId,
     };
   } catch {
     return null;
