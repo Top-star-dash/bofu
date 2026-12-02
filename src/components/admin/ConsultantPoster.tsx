@@ -52,7 +52,7 @@ const FONT_FAMILY =
   '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", sans-serif';
 
 /**
- * 顾问推广海报：活动海报底图 + 底部顾问姓名与推广二维码，客户端 Canvas 合成。
+ * 顾问推广海报：活动海报完整保留，下方拼接顾问信息与推广二维码（不覆盖底图）。
  */
 export default function ConsultantPoster({
   name,
@@ -90,34 +90,31 @@ export default function ConsultantPoster({
       if (cancelled) return;
 
       const width = poster.naturalWidth || 750;
-      const height = poster.naturalHeight || 1334;
+      const posterH = poster.naturalHeight || 1334;
+      const pad = Math.round(width * 0.05);
+      const qrBox = Math.round(width * 0.28);
+      const footerH = Math.max(
+        Math.round(width * 0.32),
+        qrBox + pad * 2,
+      );
       const canvas = document.createElement("canvas");
       canvas.width = width;
-      canvas.height = height;
+      canvas.height = posterH + footerH;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("当前浏览器不支持海报生成");
 
-      ctx.drawImage(poster, 0, 0, width, height);
+      // 完整海报在上，不裁切、不遮挡
+      ctx.drawImage(poster, 0, 0, width, posterH);
 
-      const footerH = Math.max(Math.round(height * 0.17), Math.round(width * 0.24));
-      const footerTop = height - footerH;
-      const pad = Math.round(width * 0.05);
-      const qrBox = Math.round(Math.min(width * 0.24, footerH * 0.78));
+      // 下方拼接信息条
+      const footerTop = posterH;
+      ctx.fillStyle = "#fffaf5";
+      ctx.fillRect(0, footerTop, width, footerH);
+
       const qrPad = Math.max(6, Math.round(qrBox * 0.07));
       const qrX = width - pad - qrBox;
       const qrY = footerTop + (footerH - qrBox) / 2;
 
-      // 底部渐隐白条，避免直接压住底图
-      const fadeTop = footerTop - footerH * 0.6;
-      const gradient = ctx.createLinearGradient(0, fadeTop, 0, footerTop + footerH * 0.45);
-      gradient.addColorStop(0, "rgba(255,250,245,0)");
-      gradient.addColorStop(0.45, "rgba(255,250,245,0.82)");
-      gradient.addColorStop(0.75, "rgba(255,250,245,0.97)");
-      gradient.addColorStop(1, "rgba(255,250,245,1)");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, fadeTop, width, height - fadeTop);
-
-      // 二维码白卡
       ctx.save();
       ctx.shadowColor = "rgba(70,35,12,0.16)";
       ctx.shadowBlur = Math.round(width * 0.016);
@@ -128,7 +125,6 @@ export default function ConsultantPoster({
       ctx.restore();
       ctx.drawImage(qr, qrX + qrPad, qrY + qrPad, qrBox - qrPad * 2, qrBox - qrPad * 2);
 
-      // 左侧文案
       const textLeft = pad;
       const textMaxWidth = qrX - pad * 0.7 - textLeft;
       ctx.textAlign = "left";
@@ -144,7 +140,9 @@ export default function ConsultantPoster({
       );
       ctx.fillStyle = "#2a1508";
       ctx.font = `800 ${nameSize}px ${FONT_FAMILY}`;
-      const nameY = subtitle ? footerTop + footerH * 0.37 : footerTop + footerH * 0.4;
+      const nameY = subtitle
+        ? footerTop + footerH * 0.34
+        : footerTop + footerH * 0.42;
       ctx.fillText(name, textLeft, nameY, textMaxWidth);
 
       if (subtitle) {
@@ -158,7 +156,7 @@ export default function ConsultantPoster({
         );
         ctx.fillStyle = "#8a6c5b";
         ctx.font = `500 ${subSize}px ${FONT_FAMILY}`;
-        ctx.fillText(subtitle, textLeft, nameY + footerH * 0.22, textMaxWidth);
+        ctx.fillText(subtitle, textLeft, nameY + footerH * 0.2, textMaxWidth);
       }
 
       const tipSize = Math.round(width * 0.03);
@@ -167,7 +165,7 @@ export default function ConsultantPoster({
       ctx.fillText(
         "长按识别二维码 · 参与抽奖",
         textLeft,
-        nameY + footerH * (subtitle ? 0.42 : 0.3),
+        nameY + footerH * (subtitle ? 0.4 : 0.28),
         textMaxWidth,
       );
 
