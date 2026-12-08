@@ -1091,7 +1091,17 @@ export default function ActivityPage({
         <section className="content-card prize-section" aria-labelledby="prizes-title" data-stay="prizes">
           <div className="section-heading">
             <h2>奖品展示</h2>
-            {/* <h3 id="prizes-title">幸运好礼，100%中奖</h3> */}
+            <h5
+              style={{
+                margin: "0 0 18px",
+                color: "var(--muted)",
+                fontSize: 13,
+                fontWeight: 400,
+                lineHeight: 1.4,
+              }}
+            >
+              奖品示意，以实际为准
+            </h5>
           </div>
           {firstPrize && (
             <article className="first-prize">
