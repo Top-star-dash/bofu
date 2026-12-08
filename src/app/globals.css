@@ -1648,18 +1648,18 @@ button {
   box-shadow: 0 0 0 3px #b832241a;
 }
 
-/* 奖品表：列多时横向滚动，避免图片列与兑奖说明列互相压盖 */
+/* 奖品表：只读展示 + 操作列弹窗编辑，列多时横向滚动 */
 .prize-admin-table {
-  min-width: 1280px;
+  min-width: 1080px;
   table-layout: auto;
 }
 
 .admin-table th.prize-image-cell,
 .admin-table td.prize-image-cell {
-  min-width: 220px;
-  width: 220px;
-  padding-left: 12px;
-  padding-right: 16px;
+  min-width: 92px;
+  width: 92px;
+  padding-left: 8px;
+  padding-right: 8px;
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -1671,6 +1671,18 @@ button {
   padding-right: 16px;
   vertical-align: middle;
   overflow: hidden;
+}
+
+/* 兑奖说明只读展示：最多两行，完整内容走 title 悬浮提示 */
+.prize-desc-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .prize-desc-input {
@@ -1770,6 +1782,43 @@ button {
 .admin-actions {
   display: flex;
   gap: 10px;
+}
+
+/* 后台二级栏目（奖品管理：在售 / 历史） */
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.admin-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid #e4c69f;
+  border-radius: 999px;
+  background: #fffaf3;
+  color: #8f281f;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.admin-tabs a:hover {
+  background: #ffe6b8;
+}
+
+.admin-tabs a.is-active {
+  border-color: #b83224;
+  background: #b83224;
+  color: #fff;
+}
+
+.admin-tabs small {
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 .admin-actions button,
@@ -2631,6 +2680,15 @@ button.redeem-qr-toggle {
   margin-top: 2px;
   color: #8a6c5b;
   font-size: 11px;
+}
+
+/* 奖品被后台删除后的提示（中奖记录仍保留、仍可核销） */
+.prize-deleted-tip {
+  display: block;
+  margin-top: 2px;
+  color: #b4552f;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .prize-go {

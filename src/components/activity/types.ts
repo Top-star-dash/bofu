@@ -22,6 +22,10 @@ export type ActivityClient = {
   posterUrl: string | null;
   /** 距上次访问未超过该小时数则不再弹海报；0=每次都弹 */
   posterSuppressHours: number;
+  /** 海报弹窗自动关闭秒数 */
+  posterAutoCloseSec: number;
+  /** ALWAYS=每次进入 / INTERVAL=间隔若干小时 / ONCE=每个客户仅一次 */
+  posterFrequency: "ALWAYS" | "INTERVAL" | "ONCE";
   backgroundUrl: string | null;
   wheelImageUrl: string | null;
   logoUrl: string | null;
@@ -112,6 +116,8 @@ export type PrizeRecordClient = {
   prizeLevel: string;
   imageUrl: string | null;
   description: string | null;
+  /** 奖品已被后台删除：不再展示图片与说明，提示联系主办方 */
+  prizeDeleted?: boolean;
   isWin: boolean;
   redeemStatus: string;
   createdAt: string;

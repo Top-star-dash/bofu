@@ -13,6 +13,7 @@ import GiftDrawAnimation from "./GiftDrawAnimation";
 import RedeemQrCard from "./RedeemQrCard";
 import { useStayTracking } from "./useStayTracking";
 import { activityStatusMessage } from "@/lib/activity-status";
+import { clampPosterSeconds, decidePosterShow } from "@/lib/poster";
 import { safeHttpUrl, safeMediaUrl } from "@/lib/urls";
 
 type Props = {
@@ -46,35 +47,60 @@ function formatDateTime(value: string) {
   return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月 ${date.getDate()} 日 ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-/** Strict Mode 双跑时复用同一次判定，避免刚写入的访问时间被当成「已访问」 */
+/** Strict Mode 双跑时复用同一次判定，避免两次请求得出不同结论 */
 let posterDecideCache: { id: string; at: number; show: boolean } | null = null;
 
-/** 本机上次访问时间；距今未超过 suppressHours 则不再弹海报（0=每次都弹） */
-function shouldShowPoster(activityId: string, suppressHours: number) {
-  if (suppressHours <= 0) return true;
+/**
+ * 是否需要展示海报。
+ * 频次判定以服务端下发的「该客户上次看海报时间」为准（跨设备一致）；
+ * 未授权游客没有客户档案，ONCE 用 localStorage 兜底，避免每次刷新都弹。
+ */
+function shouldShowPoster(input: {
+  activityId: string;
+  frequency: ActivityClient["posterFrequency"];
+  suppressHours: number;
+  lastShownAt: string | null;
+}) {
+  if (input.frequency === "ALWAYS") return true;
 
   const now = Date.now();
   if (
     posterDecideCache &&
-    posterDecideCache.id === activityId &&
+    posterDecideCache.id === input.activityId &&
     now - posterDecideCache.at < 500
   ) {
     return posterDecideCache.show;
   }
 
-  const visitKey = `activity_visit_at:${activityId}`;
-  try {
-    const last = Number(localStorage.getItem(visitKey));
-    localStorage.setItem(visitKey, String(now));
-    const show =
-      !Number.isFinite(last) ||
-      last <= 0 ||
-      now - last >= suppressHours * 3_600_000;
-    posterDecideCache = { id: activityId, at: now, show };
-    return show;
-  } catch {
-    return true;
+  let show = decidePosterShow({
+    frequency: input.frequency,
+    suppressHours: input.suppressHours,
+    lastShownAt: input.lastShownAt ? Date.parse(input.lastShownAt) : null,
+    now,
+  });
+
+  if (show && input.frequency === "ONCE") {
+    try {
+      const key = `poster_once:${input.activityId}`;
+      if (localStorage.getItem(key)) show = false;
+    } catch {
+      // 隐私模式下 localStorage 不可用，按服务端结论走
+    }
   }
+
+  posterDecideCache = { id: input.activityId, at: now, show };
+  return show;
+}
+
+/** 海报真正弹出后上报：写入客户 posterShownAt，ONCE 同时打本地标记 */
+function markPosterSeen(activityId: string, frequency: ActivityClient["posterFrequency"]) {
+  if (frequency === "ALWAYS") return;
+  try {
+    localStorage.setItem(`poster_once:${activityId}`, "1");
+  } catch {
+    // 忽略
+  }
+  void fetch("/api/poster/seen", { method: "POST" }).catch(() => {});
 }
 
 export default function ActivityPage({
@@ -154,40 +180,6 @@ export default function ActivityPage({
     setToast({ text, type });
   }
 
-  // 刷新 奖品库存、余量
-  async function refreshPrizeStock() {
-    try {
-      const response = await fetch("/api/prizes/stock", { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !Array.isArray(data.prizes)) return;
-      const stockMap = new Map<
-        string,
-        { stock: number; remainStock: number }
-      >(
-        data.prizes.map(
-          (item: { id: string; stock: number; remainStock: number }) => [
-            item.id,
-            { stock: item.stock, remainStock: item.remainStock },
-          ],
-        ),
-      );
-      setActivity((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          prizes: prev.prizes.map((prize) => {
-            const next = stockMap.get(prize.id);
-            return next
-              ? { ...prize, stock: next.stock, remainStock: next.remainStock }
-              : prize;
-          }),
-        };
-      });
-    } catch {
-      // 余量刷新失败静默忽略，保留当前展示
-    }
-  }
-
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
@@ -218,14 +210,20 @@ export default function ActivityPage({
           if (linkDisabled) {
             setModal("shareDisabled");
           } else if (
-            shouldShowPoster(
-              data.activity.id,
-              data.activity.posterSuppressHours ?? 1,
-            )
+            shouldShowPoster({
+              activityId: data.activity.id,
+              frequency: data.activity.posterFrequency ?? "INTERVAL",
+              suppressHours: data.activity.posterSuppressHours ?? 1,
+              lastShownAt: data.posterShownAt ?? null,
+            })
           ) {
             // 与活动数据同批决定海报；避免在 effect 内同步 setState 引发级联渲染
-            setPosterSeconds(5);
+            setPosterSeconds(clampPosterSeconds(data.activity.posterAutoCloseSec));
             setPoster(true);
+            markPosterSeen(
+              data.activity.id,
+              data.activity.posterFrequency ?? "INTERVAL",
+            );
           }
         } else {
           showToast(data.message || "活动加载失败");
@@ -241,24 +239,6 @@ export default function ActivityPage({
       cancelled = true;
     };
   }, [shareCode, inviterId]);
-
-  // 奖品余量轻量刷新：每 30 秒；切回前台时立刻补一次
-  useEffect(() => {
-    if (!activity?.id) return;
-    const poll = () => {
-      if (document.visibilityState === "hidden") return;
-      void refreshPrizeStock();
-    };
-    const timer = window.setInterval(poll, 30_000);
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") void refreshPrizeStock();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [activity?.id]);
 
   useEffect(() => {
     if (!activity?.notices.length) return;
@@ -288,6 +268,7 @@ export default function ActivityPage({
 
   useEffect(() => {
     if (!poster || !activity) return;
+    const closeMs = clampPosterSeconds(activity.posterAutoCloseSec) * 1000;
     const frame = window.requestAnimationFrame(() => {
       const dialog = posterRef.current;
       if (dialog && !dialog.open) dialog.showModal();
@@ -297,7 +278,7 @@ export default function ActivityPage({
     }, 1000);
     const timer = window.setTimeout(() => {
       setPoster(false);
-    }, 5000);
+    }, closeMs);
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearInterval(tick);
@@ -592,7 +573,6 @@ export default function ActivityPage({
     );
     // 抽奖成功后先播礼盒动画，动画结束再展示具体结果
     setGiftAnimating(true);
-    void refreshPrizeStock();
   }
 
   function handleGiftAnimationComplete() {
@@ -739,6 +719,11 @@ export default function ActivityPage({
                   {item.isWin
                     ? REDEEM_LABELS[item.redeemStatus] || item.redeemStatus
                     : "未中奖"}
+                </span>
+              ) : null}
+              {item.prizeDeleted ? (
+                <span className="prize-deleted-tip">
+                  该奖品已删除，具体细节请联系活动举办方
                 </span>
               ) : null}
             </div>
@@ -1103,6 +1088,9 @@ export default function ActivityPage({
               奖品示意，以实际为准
             </h5>
           </div>
+          {!activity.prizes.length && (
+            <p className="prize-empty">当前暂无奖品，请联系活动举办方</p>
+          )}
           {firstPrize && (
             <article className="first-prize">
               <img
@@ -1112,9 +1100,6 @@ export default function ActivityPage({
               <div>
                 <h2 className="prize-level">{firstPrize.level}</h2>
                 <h3>{firstPrize.name}</h3>
-                <p>
-                  总量 {firstPrize.stock} / 余量 {firstPrize.remainStock}
-                </p>
               </div>
             </article>
           )}
@@ -1127,9 +1112,6 @@ export default function ActivityPage({
                 />
                 <h2 className="prize-level">{prize.level}</h2>
                 <h3>{prize.name}</h3>
-                <p>
-                  总量 {prize.stock} / 余量 {prize.remainStock}
-                </p>
               </article>
             ))}
           </div>
@@ -1641,7 +1623,9 @@ export default function ActivityPage({
                   {renderPrizeItem(lastDraw, true)}
                 </ul>
                 <p className="prize-description">
-                  {lastDraw.description?.trim() || ""}
+                  {lastDraw.prizeDeleted
+                    ? "该奖品已删除，具体细节请联系活动举办方"
+                    : lastDraw.description?.trim() || ""}
                 </p>
                 <p className="redeem-tip">到访请出示二维码或核销码，现场核销后失效</p>
                 <button

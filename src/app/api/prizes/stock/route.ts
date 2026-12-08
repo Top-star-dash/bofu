@@ -19,6 +19,7 @@ export async function GET() {
       activityId: activity.id,
       enabled: true,
       isFallback: false,
+      deletedAt: null,
     },
     select: {
       id: true,

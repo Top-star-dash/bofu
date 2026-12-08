@@ -392,7 +392,7 @@ export type StockWarning = {  id: string;
 /** G.6 库存预警：剩余不足 20% 或已发完的奖品 */
 export async function getStockWarnings(activityId: string): Promise<StockWarning[]> {
   const prizes = await prisma.prize.findMany({
-    where: { activityId, enabled: true, isFallback: false },
+    where: { activityId, enabled: true, isFallback: false, deletedAt: null },
     orderBy: { sortOrder: "asc" },
     select: { id: true, name: true, level: true, stock: true, remainStock: true },
   });

@@ -71,6 +71,8 @@ const schema = z.object({
   shareCoverUrl: optionalMedia,
   posterUrl: optionalMedia,
   posterSuppressHours: z.number().int().min(0).max(8760).optional(),
+  posterAutoCloseSec: z.number().int().min(1).max(60).optional(),
+  posterFrequency: z.enum(["ALWAYS", "INTERVAL", "ONCE"]).optional(),
   backgroundUrl: optionalMedia,
   wheelImageUrl: optionalMedia,
   logoUrl: optionalMedia,

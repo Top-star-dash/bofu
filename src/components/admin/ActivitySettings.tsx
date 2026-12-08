@@ -6,6 +6,7 @@ import AdminToast from "./AdminToast";
 import ImageField from "./ImageField";
 import NoticeManager from "./NoticeManager";
 import RulesRichEditor from "./RulesRichEditor";
+import { POSTER_FREQUENCY_OPTIONS } from "@/lib/poster";
 
 export type MapLinkFormItem = { name: string; url: string };
 
@@ -30,6 +31,10 @@ export type ActivityFormData = {
   posterUrl: string;
   /** 海报再显间隔（小时），0=每次进入都弹 */
   posterSuppressHours: number;
+  /** 海报弹窗自动关闭秒数 */
+  posterAutoCloseSec: number;
+  /** ALWAYS=每次 / INTERVAL=间隔若干小时 / ONCE=仅一次 */
+  posterFrequency: "ALWAYS" | "INTERVAL" | "ONCE";
   backgroundUrl: string;
   wheelImageUrl: string;
   logoUrl: string;
@@ -428,18 +433,70 @@ export default function ActivitySettings({
                 value={form.posterUrl}
                 onChange={(value) => set("posterUrl", value)}
               />
-              <Field label="海报再显间隔（小时；0=每次进入都弹）">
-                <input
-                  className={inputCls}
-                  type="number"
-                  min={0}
-                  max={8760}
-                  value={form.posterSuppressHours}
-                  onChange={(event) =>
-                    setNumber("posterSuppressHours", event.target.value)
-                  }
-                />
-              </Field>
+              <div className={row2}>
+                <Field label="海报展示频次">
+                  <select
+                    className={inputCls}
+                    value={form.posterFrequency}
+                    onChange={(event) =>
+                      set(
+                        "posterFrequency",
+                        event.target.value as ActivityFormData["posterFrequency"],
+                      )
+                    }
+                  >
+                    {POSTER_FREQUENCY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="自动关闭时间（秒，1-60）">
+                  <input
+                    className={inputCls}
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={form.posterAutoCloseSec}
+                    onChange={(event) =>
+                      setNumber("posterAutoCloseSec", event.target.value)
+                    }
+                  />
+                </Field>
+              </div>
+              <div className={row2}>
+                <Field label="再显间隔（小时，0=每次进入都弹）">
+                  <input
+                    className={`${inputCls} ${
+                      form.posterFrequency !== "INTERVAL"
+                        ? "cursor-not-allowed bg-[#f3ece2] opacity-60"
+                        : ""
+                    }`}
+                    type="number"
+                    min={0}
+                    max={8760}
+                    disabled={form.posterFrequency !== "INTERVAL"}
+                    value={form.posterSuppressHours}
+                    onChange={(event) =>
+                      setNumber("posterSuppressHours", event.target.value)
+                    }
+                  />
+                </Field>
+                <div className="flex items-end text-[12px] leading-relaxed text-[#9b7d64]">
+                  <span>
+                    「再显间隔」仅在「间隔若干小时再展示」时生效；选「仅展示一次」或「每次进入」时该值不参与判定。
+                  </span>
+                </div>
+              </div>
+              <p className="text-[12px] leading-relaxed text-[#9b7d64]">
+                {
+                  POSTER_FREQUENCY_OPTIONS.find(
+                    (item) => item.value === form.posterFrequency,
+                  )?.hint
+                }
+                ；海报关闭后进入活动页，倒计时文案按此秒数显示。
+              </p>
               <ImageField
                 label="背景 KV"
                 value={form.backgroundUrl}

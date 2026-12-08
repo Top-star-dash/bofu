@@ -84,7 +84,9 @@ export async function POST(request: Request) {
         removed.activities = (await tx.activity.deleteMany()).count;
       } else {
         // 保留配置，但重置计数与库存，避免统计与库存停留在历史值
+        // 已软删除的历史奖品不重置，保持其删除时的快照
         const prizes = await tx.prize.findMany({
+          where: { deletedAt: null },
           select: { id: true, stock: true },
         });
         for (const prize of prizes) {

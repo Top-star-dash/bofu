@@ -57,24 +57,35 @@ export async function drawPrize(activityId: string, customerId: string) {
     }
 
     const prizes = await tx.prize.findMany({
-      where: { activityId, enabled: true },
+      where: { activityId, enabled: true, deletedAt: null },
       orderBy: { sortOrder: "asc" },
     });
 
     const available = prizes.filter(
       (prize) => prize.isFallback || prize.remainStock > 0,
     );
-    if (!available.length) throw new Error("奖品已发完");
+    if (!available.length) {
+      // 区分两种空：奖品被删光/停用 vs 还有奖品但库存已发完
+      throw new Error(
+        prizes.length ? "奖品已发完" : "当前暂无奖品，请联系活动举办方",
+      );
+    }
 
     const total = available.reduce((sum, prize) => sum + toNumber(prize.probability), 0);
-    const random = Math.random() * total;
-    let cursor = 0;
     let selected = available[available.length - 1];
-    for (const prize of available) {
-      cursor += toNumber(prize.probability);
-      if (random <= cursor) {
-        selected = prize;
-        break;
+    if (total <= 0) {
+      // 概率合计允许不等于 100（按相对权重抽）；合计为 0 时优先兜底，避免恒中第一个奖品
+      selected =
+        available.find((prize) => prize.isFallback) ?? selected;
+    } else {
+      const random = Math.random() * total;
+      let cursor = 0;
+      for (const prize of available) {
+        cursor += toNumber(prize.probability);
+        if (random <= cursor) {
+          selected = prize;
+          break;
+        }
       }
     }
 

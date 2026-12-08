@@ -119,6 +119,10 @@ model Activity {
   posterUrl       String?
   /** 海报弹窗抑制间隔（小时）：距上次访问未超过该值则不再弹出；0=每次都弹 */
   posterSuppressHours Int @default(1)
+  /** 海报弹窗自动关闭秒数（1-60） */
+  posterAutoCloseSec  Int @default(5)
+  /** 海报展示频次：ALWAYS=每次进入 / INTERVAL=间隔 posterSuppressHours 小时 / ONCE=每个客户仅一次 */
+  posterFrequency     String @default("INTERVAL")
   backgroundUrl   String?
   wheelImageUrl   String?
   /** 顶栏 Logo，空则用内置品牌图 */
@@ -190,8 +194,12 @@ model Prize {
   sortOrder   Int      @default(0)
   enabled     Boolean  @default(true)
   isFallback  Boolean  @default(false)
+  /// 软删除时间；有值即视为已删除，仅用于历史奖品与中奖记录回溯
+  deletedAt   DateTime?
   activity    Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   drawRecords DrawRecord[]
+
+  @@index([activityId, deletedAt])
 }
 
 model Consultant {
@@ -233,6 +241,8 @@ model Customer {
   lastActiveAt    DateTime  @default(now())
   /** 最近一次计入曝光的时间，用于按天去重 */
   lastExposureAt  DateTime?
+  /** 最近一次展示活动海报的时间；海报频次「仅一次」与「间隔」都以此判定 */
+  posterShownAt   DateTime?
   propertyStaySec Int       @default(0)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt

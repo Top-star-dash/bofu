@@ -67,15 +67,8 @@ export async function PATCH(request: Request) {
   }
 
   const { prize, snapshot } = parsed.data;
+  // 概率合计只记录、不拦截：抽奖按相对权重分配（概率 ÷ 启用奖品合计）
   const total = probabilityTotal(snapshot);
-  if (Math.abs(total - 100) > 0.01) {
-    return NextResponse.json(
-      {
-        message: `启用奖品的概率合计为 ${total.toFixed(2)}%，需要等于 100% 后再保存`,
-      },
-      { status: 400 },
-    );
-  }
 
   const stockLocked = activity.runtimeStatus === "RUNNING";
 
@@ -88,9 +81,18 @@ export async function PATCH(request: Request) {
         if (stockLocked) {
           const current = await tx.prize.findUnique({
             where: { id },
-            select: { stock: true, remainStock: true, activityId: true },
+            select: {
+              stock: true,
+              remainStock: true,
+              activityId: true,
+              deletedAt: true,
+            },
           });
-          if (!current || current.activityId !== activity.id) {
+          if (
+            !current ||
+            current.activityId !== activity.id ||
+            current.deletedAt
+          ) {
             throw new Error("奖品不存在或不属于当前活动");
           }
           if (current.stock !== stock || current.remainStock !== remainStock) {
@@ -115,10 +117,11 @@ export async function PATCH(request: Request) {
       }
 
       // 同步其它已存在行的概率/启用，保证单条保存后合计仍与表格一致
+      // 已软删除（历史）奖品不参与同步
       for (const peer of snapshot) {
         if (!peer.id || peer.id === prizeId) continue;
-        await tx.prize.update({
-          where: { id: peer.id },
+        await tx.prize.updateMany({
+          where: { id: peer.id, deletedAt: null },
           data: {
             probability: peer.probability,
             enabled: peer.enabled,
@@ -132,7 +135,9 @@ export async function PATCH(request: Request) {
     await writeOperationLog(
       guard.session.sub,
       "prize.save",
-      `${prize.name}，概率合计 ${total}%${stockLocked ? "（进行中未改库存）" : ""}`,
+      `${prize.name}，概率合计 ${total.toFixed(2)}%${
+        Math.abs(total - 100) > 0.01 ? "（非 100%，按相对权重抽奖）" : ""
+      }${stockLocked ? "（进行中未改库存）" : ""}`,
     );
 
     return NextResponse.json({ ok: true, id: savedId, stockLocked });
@@ -152,12 +157,17 @@ export async function DELETE(request: Request) {
 
   const body = await request.json().catch(() => null);
   const id = typeof body?.id === "string" ? body.id : "";
+  // 前端二次确认后带 confirm=true 重发，才允许在有中奖记录时删除
+  const confirm = body?.confirm === true;
   if (!id) {
     return NextResponse.json({ message: "缺少奖品 id" }, { status: 400 });
   }
 
   const activity = await getCurrentActivity();
-  if (activity?.runtimeStatus === "RUNNING") {
+  if (!activity) {
+    return NextResponse.json({ message: "活动未配置" }, { status: 404 });
+  }
+  if (activity.runtimeStatus === "RUNNING") {
     return NextResponse.json(
       {
         message:
@@ -167,15 +177,35 @@ export async function DELETE(request: Request) {
     );
   }
 
+  const prize = await prisma.prize.findFirst({
+    where: { id, activityId: activity.id, deletedAt: null },
+    select: { id: true, name: true, level: true },
+  });
+  if (!prize) {
+    return NextResponse.json({ message: "奖品不存在或已删除" }, { status: 404 });
+  }
+
+  // 中奖记录作为历史保留（prizeId 仍指向本行），所以删除只是软删除
   const used = await prisma.drawRecord.count({ where: { prizeId: id } });
-  if (used > 0) {
+  if (used > 0 && !confirm) {
     return NextResponse.json(
-      { message: `该奖品已有 ${used} 条中奖记录，不能删除，请改为停用` },
+      {
+        code: "PRIZE_HAS_RECORDS",
+        used,
+        message: `该奖品已有 ${used} 条中奖记录`,
+      },
       { status: 409 },
     );
   }
 
-  await prisma.prize.delete({ where: { id } });
-  await writeOperationLog(guard.session.sub, "prize.delete", id);
-  return NextResponse.json({ ok: true });
+  await prisma.prize.update({
+    where: { id },
+    data: { deletedAt: new Date(), enabled: false },
+  });
+  await writeOperationLog(
+    guard.session.sub,
+    "prize.delete",
+    `${prize.level} · ${prize.name}（软删除，保留 ${used} 条中奖记录）`,
+  );
+  return NextResponse.json({ ok: true, used });
 }

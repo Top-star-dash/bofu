@@ -173,6 +173,8 @@ export async function POST(request: Request) {
       displayConsultant,
     ),
     shareLinkDisabled,
+    /** 该客户最近一次看海报的时间；null 表示从未展示，供前端按频次判定 */
+    posterShownAt: customer?.posterShownAt?.toISOString() ?? null,
     phoneVerifyMode: getPhoneVerifyMode(),
     smsRequired: isSmsRequired(),
     customer: customer
@@ -181,17 +183,26 @@ export async function POST(request: Request) {
           drawChance: customer.drawChance,
           assistGained: customer.assistGained,
           hasLead: Boolean(customer.lead),
-          prizes: customer.drawRecords.map((record) => ({
-            id: record.id,
-            prizeName: record.prizeName,
-            prizeLevel: record.prizeLevel,
-            imageUrl: normalizeMediaUrl(record.prize?.imageUrl) ?? null,
-            description: record.prize?.description ?? null,
-            isWin: record.isWin,
-            redeemStatus: record.redeemStatus,
-            createdAt: record.createdAt,
-            redeemCode: record.redeemCode,
-          })),
+          prizes: customer.drawRecords.map((record) => {
+            // 奖品被删（软删除或物理删除）后，图片与说明不再展示，前端改为提示联系主办方
+            const prizeDeleted = !record.prize || Boolean(record.prize.deletedAt);
+            return {
+              id: record.id,
+              prizeName: record.prizeName,
+              prizeLevel: record.prizeLevel,
+              imageUrl: prizeDeleted
+                ? null
+                : (normalizeMediaUrl(record.prize?.imageUrl) ?? null),
+              description: prizeDeleted
+                ? null
+                : (record.prize?.description ?? null),
+              prizeDeleted,
+              isWin: record.isWin,
+              redeemStatus: record.redeemStatus,
+              createdAt: record.createdAt,
+              redeemCode: record.redeemCode,
+            };
+          }),
         }
       : null,
   });

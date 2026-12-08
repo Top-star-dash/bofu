@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { ActivityStatus } from "@/generated/prisma/enums";
+import { clampPosterSeconds, normalizePosterFrequency } from "@/lib/poster";
 import { normalizeMediaUrl, resolveMapLinks } from "@/lib/urls";
 
 export function resolveActivityStatus(
@@ -28,7 +29,7 @@ export async function getCurrentActivity() {
         orderBy: { sortOrder: "asc" },
       },
       prizes: {
-        where: { enabled: true },
+        where: { enabled: true, deletedAt: null },
         orderBy: { sortOrder: "asc" },
       },
       assets: {
@@ -137,6 +138,8 @@ export function serializeActivityForClient(
       normalizeMediaUrl(activity.shareCoverUrl) ?? activity.shareCoverUrl,
     posterUrl: normalizeMediaUrl(activity.posterUrl) ?? activity.posterUrl,
     posterSuppressHours: activity.posterSuppressHours,
+    posterAutoCloseSec: clampPosterSeconds(activity.posterAutoCloseSec),
+    posterFrequency: normalizePosterFrequency(activity.posterFrequency),
     backgroundUrl:
       normalizeMediaUrl(activity.backgroundUrl) ?? activity.backgroundUrl,
     wheelImageUrl:

@@ -7,6 +7,7 @@ import { canUse } from "@/lib/admin-guard";
 import { getCurrentActivity } from "@/lib/activity";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { clampPosterSeconds, normalizePosterFrequency } from "@/lib/poster";
 import { resolveMapLinks } from "@/lib/urls";
 
 export default async function AdminSettingsPage() {
@@ -52,6 +53,8 @@ export default async function AdminSettingsPage() {
                 shareCoverUrl: activity.shareCoverUrl ?? "",
                 posterUrl: activity.posterUrl ?? "",
                 posterSuppressHours: activity.posterSuppressHours,
+                posterAutoCloseSec: clampPosterSeconds(activity.posterAutoCloseSec),
+                posterFrequency: normalizePosterFrequency(activity.posterFrequency),
                 backgroundUrl: activity.backgroundUrl ?? "",
                 wheelImageUrl: activity.wheelImageUrl ?? "",
                 logoUrl: activity.logoUrl ?? "",
