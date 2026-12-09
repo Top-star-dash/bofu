@@ -177,6 +177,15 @@ export async function POST(request: Request) {
     posterShownAt: customer?.posterShownAt?.toISOString() ?? null,
     phoneVerifyMode: getPhoneVerifyMode(),
     smsRequired: isSmsRequired(),
+    /**
+     * 有 openid 但客户档案没有昵称/头像：说明该身份从没走过网页授权
+     * （cookie 里的 customerId 在库里已不存在时，bootstrap 会用 openid 兜底建一条裸客户）。
+     * 前端在微信内看到该标记会补一次 snsapi_userinfo 授权，把资料补回来。
+     * 仅生产环境下发，避免本地联调被拉去真实授权。
+     */
+    profileMissing: Boolean(
+      isProduction && openid && customer && !customer.nickname?.trim(),
+    ),
     customer: customer
       ? {
           id: customer.id,

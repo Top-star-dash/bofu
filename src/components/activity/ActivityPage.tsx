@@ -50,6 +50,39 @@ function formatDateTime(value: string) {
 /** Strict Mode 双跑时复用同一次判定，避免两次请求得出不同结论 */
 let posterDecideCache: { id: string; at: number; show: boolean } | null = null;
 
+const PROFILE_RETRY_KEY = "bofu_profile_retry_at";
+const PROFILE_RETRY_TTL_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * 补授权：客户身份（openid）在，但档案里没有昵称/头像时，说明这个身份从没走过
+ * snsapi_userinfo 授权（例如库重建后 cookie 仍有效，bootstrap 用 openid 兜底建了裸客户）。
+ * 在微信内再走一次网页授权，回调会把昵称头像写回客户档案。
+ * 12 小时内只尝试一次，避免与「微信返回空资料」互相拉扯成死循环。
+ */
+function refreshWechatProfileOnce(params: {
+  shareCode?: string;
+  inviterId?: string;
+}) {
+  let canRetry = true;
+  try {
+    const last = Number(window.localStorage.getItem(PROFILE_RETRY_KEY) || 0);
+    canRetry = !last || Date.now() - last > PROFILE_RETRY_TTL_MS;
+    if (canRetry) {
+      window.localStorage.setItem(PROFILE_RETRY_KEY, String(Date.now()));
+    }
+  } catch {
+    // 隐私模式禁用 localStorage：无法记录重试时间，宁可不跳，避免死循环
+    canRetry = false;
+  }
+  if (!canRetry) return false;
+
+  const query = new URLSearchParams({ r: "/" });
+  if (params.shareCode) query.set("c", params.shareCode);
+  if (params.inviterId) query.set("i", params.inviterId);
+  window.location.replace(`/api/auth/wechat/start?${query.toString()}`);
+  return true;
+}
+
 /**
  * 是否需要展示海报。
  * 频次判定以服务端下发的「该客户上次看海报时间」为准（跨设备一致）；
@@ -206,6 +239,15 @@ export default function ActivityPage({
           setPhoneVerifyMode(mode);
           const linkDisabled = Boolean(data.shareLinkDisabled);
           setShareLinkDisabled(linkDisabled);
+          // 客户档案缺昵称/头像：先补一次授权再谈海报，避免弹完海报又跳走
+          if (
+            data.profileMissing &&
+            inWechat &&
+            !authErrorReason &&
+            refreshWechatProfileOnce({ shareCode, inviterId })
+          ) {
+            return;
+          }
           // 销售链接对应顾问已停用：弹窗提示，本趟不再抢海报，且禁止抽奖
           if (linkDisabled) {
             setModal("shareDisabled");
@@ -238,7 +280,7 @@ export default function ActivityPage({
     return () => {
       cancelled = true;
     };
-  }, [shareCode, inviterId]);
+  }, [shareCode, inviterId, inWechat, authErrorReason]);
 
   useEffect(() => {
     if (!activity?.notices.length) return;
