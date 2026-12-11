@@ -77,6 +77,16 @@ export async function PATCH(request: Request) {
       const { id, stock, remainStock, ...rest } = prize;
       let prizeId = id;
 
+      // 保存前的「启用兜底」数量：用于判断本次操作是否新增了第二条
+      const fallbackBefore = await tx.prize.count({
+        where: {
+          activityId: activity.id,
+          enabled: true,
+          isFallback: true,
+          deletedAt: null,
+        },
+      });
+
       if (id) {
         if (stockLocked) {
           const current = await tx.prize.findUnique({
@@ -130,7 +140,7 @@ export async function PATCH(request: Request) {
       }
 
       // 至少保留一条启用兜底奖，否则抽奖无法保证 100% 中奖（权重无处回流）
-      const fallbackCount = await tx.prize.count({
+      const fallbackAfter = await tx.prize.count({
         where: {
           activityId: activity.id,
           enabled: true,
@@ -138,10 +148,15 @@ export async function PATCH(request: Request) {
           deletedAt: null,
         },
       });
-      if (fallbackCount < 1) {
+      if (fallbackAfter < 1) {
         throw new Error(
           "至少需要保留一条启用的兜底奖（如「感谢参与」），不可全部删除或停用",
         );
+      }
+      // 兜底奖唯一：多条启用时只有 sortOrder 最小的一条参与抽奖，其余权重会被丢弃。
+      // 只拦「本次操作新增了第二条」，已有的历史脏数据仍可逐条修正
+      if (fallbackAfter > 1 && fallbackAfter > fallbackBefore) {
+        throw new Error("只能启用一条兜底奖，请先停用多余的兜底奖后再保存");
       }
 
       return prizeId!;

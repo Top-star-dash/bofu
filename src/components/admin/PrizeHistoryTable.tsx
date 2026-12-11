@@ -123,7 +123,7 @@ export default function PrizeHistoryTable({ rows }: { rows: PrizeHistoryRow[] })
                     <td>{record.isWin ? "中奖" : "未中奖"}</td>
                     <td>{record.customer}</td>
                     <td>{record.phone}</td>
-                    <td>{record.redeemCode}</td>
+                    <td>{record.isWin ? record.redeemCode : "-"}</td>
                     <td>{record.isWin ? record.redeemLabel : "-"}</td>
                   </tr>
                 ))}

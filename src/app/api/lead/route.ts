@@ -132,21 +132,27 @@ export async function POST(request: Request) {
             },
           });
 
-          if (!existingAssist && inviter.assistGained < activity.assistMaxExtra) {
-            await tx.assistRecord.create({
-              data: {
-                inviterId: inviter.id,
-                inviteeId: customer.id,
-                valid: true,
+          if (!existingAssist) {
+            // 条件自增：并发留资下也不会突破 assistMaxExtra（先扣额度，成功才记助力）
+            const granted = await tx.customer.updateMany({
+              where: {
+                id: inviter.id,
+                assistGained: { lt: activity.assistMaxExtra },
               },
-            });
-            await tx.customer.update({
-              where: { id: inviter.id },
               data: {
                 assistGained: { increment: 1 },
                 drawChance: { increment: activity.assistChance },
               },
             });
+            if (granted.count) {
+              await tx.assistRecord.create({
+                data: {
+                  inviterId: inviter.id,
+                  inviteeId: customer.id,
+                  valid: true,
+                },
+              });
+            }
           }
         }
       }

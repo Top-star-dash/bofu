@@ -2,6 +2,16 @@ import { activityStatusMessage } from "@/lib/activity-status";
 import { prisma } from "@/lib/db";
 import { generateRedeemCode } from "@/lib/redeem-code";
 
+/** 业务拒绝（次数不足、活动未开始等）：可安全回显给用户，HTTP 400 */
+export class DrawError extends Error {
+  code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = "DrawError";
+    this.code = code;
+  }
+}
+
 function toNumber(value: { toString(): string } | number) {
   return typeof value === "number" ? value : Number(value.toString());
 }
@@ -18,33 +28,33 @@ export async function drawPrize(activityId: string, customerId: string) {
   return prisma.$transaction(async (tx) => {
     const customer = await tx.customer.findUnique({ where: { id: customerId } });
     if (!customer || customer.activityId !== activityId) {
-      throw new Error("客户不存在");
+      throw new DrawError("客户不存在");
     }
     if (customer.drawChance <= 0) {
-      throw new Error("抽奖次数不足");
+      throw new DrawError("抽奖次数不足", "NO_CHANCE");
     }
 
     const activity = await tx.activity.findUnique({ where: { id: activityId } });
-    if (!activity) throw new Error("活动不存在");
+    if (!activity) throw new DrawError("活动不存在");
 
     if (
       activity.status === "DRAFT" ||
       activity.status === "MAINTENANCE" ||
       activity.status === "ENDED"
     ) {
-      throw new Error(activityStatusMessage(activity.status));
+      throw new DrawError(activityStatusMessage(activity.status));
     }
 
     const now = Date.now();
     if (now < activity.startAt.getTime() || now > activity.endAt.getTime()) {
-      throw new Error("活动未开始或已结束");
+      throw new DrawError("活动未开始或已结束");
     }
 
     // C.6.5：每日 / 活动期总次数上限（0 表示不限）
     if (activity.totalDrawLimit > 0) {
       const total = await tx.drawRecord.count({ where: { customerId } });
       if (total >= activity.totalDrawLimit) {
-        throw new Error(`本次活动最多抽奖 ${activity.totalDrawLimit} 次`);
+        throw new DrawError(`本次活动最多抽奖 ${activity.totalDrawLimit} 次`);
       }
     }
     if (activity.dailyDrawLimit > 0) {
@@ -52,7 +62,7 @@ export async function drawPrize(activityId: string, customerId: string) {
         where: { customerId, createdAt: { gte: shanghaiDayStart(new Date(now)) } },
       });
       if (today >= activity.dailyDrawLimit) {
-        throw new Error(`今日抽奖次数已用完，明天再来试试`);
+        throw new DrawError(`今日抽奖次数已用完，明天再来试试`);
       }
     }
 
@@ -64,7 +74,9 @@ export async function drawPrize(activityId: string, customerId: string) {
     // 兜底奖是「100% 中奖」的机制保障：必须始终存在，且承接抽空奖让出的权重
     const fallback = prizes.find((prize) => prize.isFallback);
     if (!fallback) {
-      throw new Error("当前暂无奖品，请联系活动举办方");
+      throw new DrawError(
+          "当前暂无奖品，请联系活动举办方"
+      );
     }
 
     // 概率为 0 的实物奖不进池（否则 random===0 时 <=cursor 会误中）
@@ -115,13 +127,17 @@ export async function drawPrize(activityId: string, customerId: string) {
       }
     }
 
-    await tx.customer.update({
-      where: { id: customerId },
+    // 次数扣减带下限：并发双击 / 多标签下不会扣成负数，也不会多出一份奖
+    const consumed = await tx.customer.updateMany({
+      where: { id: customerId, drawChance: { gt: 0 } },
       data: {
         drawChance: { decrement: 1 },
         lastActiveAt: new Date(),
       },
     });
+    if (!consumed.count) {
+      throw new DrawError("抽奖次数不足", "NO_CHANCE");
+    }
 
     await tx.activity.update({
       where: { id: activityId },
@@ -130,29 +146,38 @@ export async function drawPrize(activityId: string, customerId: string) {
 
     const isWin = !selected.isFallback;
 
-    // 核销码改为 4~8 位数字（这里生成 6 位），冲突时重试
-    let redeemCode = generateRedeemCode();
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      const exists = await tx.drawRecord.findUnique({
-        where: { redeemCode },
-        select: { id: true },
-      });
-      if (!exists) break;
-      redeemCode = generateRedeemCode();
+    // 券码：中奖为 6 位纯数字；未中奖加 NW 前缀，后台与现场一眼区分，避免出现「假码」
+    // 唯一冲突时换码重试（MySQL 重复键不会中断事务），4 次仍冲突则整单回滚
+    type CreatedRecord = Awaited<ReturnType<typeof tx.drawRecord.create>>;
+    let record: CreatedRecord | undefined;
+    for (let attempt = 0; attempt < 4 && !record; attempt += 1) {
+      const redeemCode = isWin
+        ? generateRedeemCode()
+        : `NW${generateRedeemCode()}`;
+      try {
+        record = await tx.drawRecord.create({
+          data: {
+            activityId,
+            customerId,
+            prizeId: selected.id,
+            prizeName: selected.name,
+            prizeLevel: selected.level,
+            isWin,
+            redeemStatus: isWin ? ("PENDING" as const) : ("EXPIRED" as const),
+            redeemCode,
+          },
+        });
+      } catch (error) {
+        const code =
+          error && typeof error === "object" && "code" in error
+            ? String((error as { code?: string }).code)
+            : "";
+        if (code !== "P2002") throw error;
+      }
     }
-
-    const record = await tx.drawRecord.create({
-      data: {
-        activityId,
-        customerId,
-        prizeId: selected.id,
-        prizeName: selected.name,
-        prizeLevel: selected.level,
-        isWin,
-        redeemStatus: isWin ? "PENDING" : "EXPIRED",
-        redeemCode,
-      },
-    });
+    if (!record) {
+      throw new DrawError("券码生成失败，请稍后重试");
+    }
 
     return { record, prize: selected };
   });

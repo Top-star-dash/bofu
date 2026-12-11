@@ -6,7 +6,7 @@ import {
 } from "@/lib/activity";
 import { activityStatusMessage } from "@/lib/activity-status";
 import { getCustomerSession } from "@/lib/customer-session";
-import { drawPrize } from "@/lib/draw";
+import { DrawError, drawPrize } from "@/lib/draw";
 import { prisma } from "@/lib/db";
 import { normalizeMediaUrl } from "@/lib/urls";
 
@@ -90,9 +90,32 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    // 业务拒绝：可回显给用户，HTTP 400（name 兜底防多 bundle instanceof 失效）
+    if (
+      error instanceof DrawError ||
+      (error instanceof Error && error.name === "DrawError")
+    ) {
+      const code = "code" in error ? (error as DrawError).code : undefined;
+      console.warn(
+        `[draw] reject | customerId=${customer.id} | activityId=${activity.id} | msg=${error.message}`,
+      );
+      return NextResponse.json(
+        code ? { message: error.message, code } : { message: error.message },
+        { status: 400 },
+      );
+    }
+
+    // 未知异常（死锁 P2034、唯一冲突、连接失败等）：只给通用文案，细节进日志
+    const detail =
+      error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : String(error);
+    console.error(
+      `[draw] fail | customerId=${customer.id} | activityId=${activity.id} | ${detail}`,
+    );
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "抽奖失败" },
-      { status: 400 },
+      { message: "抽奖繁忙，请稍后重试", code: "DRAW_FAILED" },
+      { status: 500 },
     );
   }
 }
