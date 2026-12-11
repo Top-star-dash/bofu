@@ -30,13 +30,11 @@ export async function drawPrize(activityId: string, customerId: string) {
     if (!customer || customer.activityId !== activityId) {
       throw new DrawError("客户不存在");
     }
-    if (customer.drawChance <= 0) {
-      throw new DrawError("抽奖次数不足", "NO_CHANCE");
-    }
 
     const activity = await tx.activity.findUnique({ where: { id: activityId } });
     if (!activity) throw new DrawError("活动不存在");
 
+    // 活动状态 / 时间窗优先于次数：已结束时不应先报「抽奖次数不足」
     if (
       activity.status === "DRAFT" ||
       activity.status === "MAINTENANCE" ||
@@ -48,6 +46,10 @@ export async function drawPrize(activityId: string, customerId: string) {
     const now = Date.now();
     if (now < activity.startAt.getTime() || now > activity.endAt.getTime()) {
       throw new DrawError("活动未开始或已结束");
+    }
+
+    if (customer.drawChance <= 0) {
+      throw new DrawError("抽奖次数不足", "NO_CHANCE");
     }
 
     // C.6.5：每日 / 活动期总次数上限（0 表示不限）
