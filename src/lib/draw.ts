@@ -61,29 +61,40 @@ export async function drawPrize(activityId: string, customerId: string) {
       orderBy: { sortOrder: "asc" },
     });
 
-    const available = prizes.filter(
-      (prize) => prize.isFallback || prize.remainStock > 0,
-    );
-    if (!available.length) {
-      // 区分两种空：奖品被删光/停用 vs 还有奖品但库存已发完
-      throw new Error(
-        prizes.length ? "奖品已发完" : "当前暂无奖品，请联系活动举办方",
-      );
+    // 兜底奖是「100% 中奖」的机制保障：必须始终存在，且承接抽空奖让出的权重
+    const fallback = prizes.find((prize) => prize.isFallback);
+    if (!fallback) {
+      throw new Error("当前暂无奖品，请联系活动举办方");
     }
 
-    const total = available.reduce((sum, prize) => sum + toNumber(prize.probability), 0);
-    let selected = available[available.length - 1];
-    if (total <= 0) {
-      // 概率合计允许不等于 100（按相对权重抽）；合计为 0 时优先兜底，避免恒中第一个奖品
-      selected =
-        available.find((prize) => prize.isFallback) ?? selected;
-    } else {
+    const stocked = prizes.filter(
+      (prize) => !prize.isFallback && prize.remainStock > 0,
+    );
+    // 抽空即剔除会让权重蒸发；改为并入兜底，任意库存状态下总权重守恒
+    const recirculated = prizes
+      .filter((prize) => !prize.isFallback && prize.remainStock <= 0)
+      .reduce((sum, prize) => sum + toNumber(prize.probability), 0);
+
+    const pool = [
+      ...stocked.map((prize) => ({
+        prize,
+        weight: toNumber(prize.probability),
+      })),
+      {
+        prize: fallback,
+        weight: toNumber(fallback.probability) + recirculated,
+      },
+    ];
+
+    const total = pool.reduce((sum, item) => sum + item.weight, 0);
+    let selected = fallback;
+    if (total > 0) {
       const random = Math.random() * total;
       let cursor = 0;
-      for (const prize of available) {
-        cursor += toNumber(prize.probability);
+      for (const item of pool) {
+        cursor += item.weight;
         if (random <= cursor) {
-          selected = prize;
+          selected = item.prize;
           break;
         }
       }
@@ -94,10 +105,9 @@ export async function drawPrize(activityId: string, customerId: string) {
         where: { id: selected.id, remainStock: { gt: 0 } },
         data: { remainStock: { decrement: 1 } },
       });
+      // 并发抢最后一件：只回落到兜底，禁止退回其它实物奖（会超发）
       if (!updated.count) {
-        selected =
-          available.find((prize) => prize.isFallback) ??
-          available[available.length - 1];
+        selected = fallback;
       }
     }
 

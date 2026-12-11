@@ -129,6 +129,21 @@ export async function PATCH(request: Request) {
         });
       }
 
+      // 至少保留一条启用兜底奖，否则抽奖无法保证 100% 中奖（权重无处回流）
+      const fallbackCount = await tx.prize.count({
+        where: {
+          activityId: activity.id,
+          enabled: true,
+          isFallback: true,
+          deletedAt: null,
+        },
+      });
+      if (fallbackCount < 1) {
+        throw new Error(
+          "至少需要保留一条启用的兜底奖（如「感谢参与」），不可全部删除或停用",
+        );
+      }
+
       return prizeId!;
     });
 
@@ -179,10 +194,31 @@ export async function DELETE(request: Request) {
 
   const prize = await prisma.prize.findFirst({
     where: { id, activityId: activity.id, deletedAt: null },
-    select: { id: true, name: true, level: true },
+    select: { id: true, name: true, level: true, isFallback: true, enabled: true },
   });
   if (!prize) {
     return NextResponse.json({ message: "奖品不存在或已删除" }, { status: 404 });
+  }
+
+  if (prize.isFallback && prize.enabled) {
+    const otherFallback = await prisma.prize.count({
+      where: {
+        activityId: activity.id,
+        enabled: true,
+        isFallback: true,
+        deletedAt: null,
+        id: { not: id },
+      },
+    });
+    if (otherFallback < 1) {
+      return NextResponse.json(
+        {
+          message:
+            "至少需要保留一条启用的兜底奖（如「感谢参与」），不可删除最后一条",
+        },
+        { status: 400 },
+      );
+    }
   }
 
   // 中奖记录作为历史保留（prizeId 仍指向本行），所以删除只是软删除
