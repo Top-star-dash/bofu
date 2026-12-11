@@ -67,8 +67,12 @@ export async function drawPrize(activityId: string, customerId: string) {
       throw new Error("当前暂无奖品，请联系活动举办方");
     }
 
+    // 概率为 0 的实物奖不进池（否则 random===0 时 <=cursor 会误中）
     const stocked = prizes.filter(
-      (prize) => !prize.isFallback && prize.remainStock > 0,
+      (prize) =>
+        !prize.isFallback &&
+        prize.remainStock > 0 &&
+        toNumber(prize.probability) > 0,
     );
     // 抽空即剔除会让权重蒸发；改为并入兜底，任意库存状态下总权重守恒
     const recirculated = prizes
